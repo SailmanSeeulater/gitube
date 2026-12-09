@@ -45,6 +45,22 @@ body {
 }
 #root { position: relative; }
 
+/*
+ * index.html's static intro, inside #root until React's first render replaces it. It is there for
+ * crawlers and link readers that run no JavaScript; it stays invisible for the first second, so a
+ * normal start never flashes it, and shows only if the app is slow or blocked.
+ */
+.boot-intro {
+  position: absolute; inset: 0; margin: 0 auto; max-width: 36rem; padding: 1.5rem;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem;
+  text-align: center; font-size: 15px; line-height: 1.6; color: var(--color-ui-text-dim);
+  animation: boot-intro-in 240ms 1s both;
+}
+.boot-intro h1 { margin: 0; color: var(--color-ui-text); font-size: 28px; font-weight: 600; line-height: 1.15; letter-spacing: -0.02em; }
+.boot-intro p { margin: 0; }
+.boot-intro a { color: var(--color-ui-accent); }
+@keyframes boot-intro-in { from { opacity: 0; } to { opacity: 1; } }
+
 ::selection { background: color-mix(in srgb, var(--color-ui-accent) 28%, transparent); }
 
 /* Everything that acts on a click says so (Tailwind 4 leaves buttons on the default arrow). */

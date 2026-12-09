@@ -9,27 +9,79 @@
     <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <title>gitube</title>
-    <meta name="description" content="A tube map of any GitHub repo, and of anyone's life on GitHub. Runs in your browser: no clone, no server, no sign-up." />
-    <link rel="canonical" href="https://gitube.latesailor.dev/" />
+    <!-- __SITE_URL__ is filled in from src/site.ts at build time (vite.config.ts, siteMeta) -->
+    <title>gitube: visualize any GitHub repo as a tube map</title>
+    <meta name="description" content="See a GitHub repo's branches, merges and releases as a metro map, or anyone's years on GitHub as tube lines. Free, in your browser: no clone, no server, no sign-up." />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="__SITE_URL__/" />
+    <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
     <!-- link previews (X, Bluesky, LinkedIn, Slack, Discord, iMessage): the same card everywhere -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="gitube" />
-    <meta property="og:title" content="gitube" />
+    <meta property="og:title" content="gitube: a tube map of any GitHub repo" />
     <meta property="og:description" content="A tube map of any GitHub repo, and of anyone's life on GitHub. Runs in your browser: no clone, no server, no sign-up." />
-    <meta property="og:url" content="https://gitube.latesailor.dev/" />
-    <meta property="og:image" content="https://gitube.latesailor.dev/og.png" />
+    <meta property="og:url" content="__SITE_URL__/" />
+    <meta property="og:image" content="__SITE_URL__/og.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="gitube: Andrej Karpathy's repos as life lines, one line per repo through the years" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="gitube" />
+    <meta name="twitter:title" content="gitube: a tube map of any GitHub repo" />
     <meta name="twitter:description" content="A tube map of any GitHub repo, and of anyone's life on GitHub." />
-    <meta name="twitter:image" content="https://gitube.latesailor.dev/og.png" />
+    <meta name="twitter:image" content="__SITE_URL__/og.png" />
     <meta name="twitter:image:alt" content="gitube: Andrej Karpathy's repos as life lines, one line per repo through the years" />
+    <!-- what search engines show about the app; a data block, never run, so the CSP's script-src does not apply -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "__SITE_URL__/#website",
+            "name": "gitube",
+            "url": "__SITE_URL__/",
+            "inLanguage": "en"
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "__SITE_URL__/#app",
+            "name": "gitube",
+            "url": "__SITE_URL__/",
+            "description": "A Git branch visualizer that draws any GitHub repo as a tube map, with every branch on its own line and releases as stations, and anyone's GitHub history as lines through the years. It runs in the browser against the GitHub API.",
+            "applicationCategory": "DeveloperApplication",
+            "operatingSystem": "Any (runs in a web browser)",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+            "image": "__SITE_URL__/og.png",
+            "screenshot": "__SITE_URL__/og.png",
+            "license": "https://opensource.org/licenses/MIT",
+            "sameAs": ["https://github.com/SailmanSeeulater/gitube"],
+            "author": {
+              "@type": "Person",
+              "name": "Perfect Phanitchaleun",
+              "url": "https://latesailor.dev",
+              "sameAs": ["https://github.com/SailmanSeeulater", "https://www.linkedin.com/in/perfect-phanitchaleun"]
+            }
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Replaced on the app's first render. Crawlers and link readers that run no JavaScript read
+           this; a person sees it only if the app takes over a second to start (index.css, boot-intro). -->
+      <main class="boot-intro">
+        <h1>gitube: a tube map of any GitHub repo</h1>
+        <p>
+          Paste owner/repo and every branch gets its own line, forking off and merging back like a metro map, with releases
+          as named stations. Paste a username instead and their repos become lines through the years.
+        </p>
+        <p>It runs in your browser against the GitHub API: no clone, no server, no sign-up.</p>
+        <p><a href="/about/">How gitube works</a> · <a href="https://github.com/SailmanSeeulater/gitube">Source on GitHub</a></p>
+      </main>
+    </div>
     <noscript>
       <p style="margin: 0; padding: 2rem; font: 15px/1.5 system-ui, sans-serif">
         gitube draws its maps in your browser, so it needs JavaScript. Turn it on and reload the page.

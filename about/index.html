@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark light" />
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- __SITE_URL__ is filled in from src/site.ts at build time (vite.config.ts, siteMeta) -->
+    <title>How gitube works: a Git branch visualizer for GitHub repos</title>
+    <meta name="description" content="gitube draws a GitHub repo's branches as tube lines and releases as stations, and anyone's GitHub years as a map. How it works and what it keeps private." />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="__SITE_URL__/about/" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="gitube" />
+    <meta property="og:title" content="How gitube works" />
+    <meta property="og:description" content="A tube map of any GitHub repo, and of anyone's life on GitHub. Runs in your browser: no clone, no server, no sign-up." />
+    <meta property="og:url" content="__SITE_URL__/about/" />
+    <meta property="og:image" content="__SITE_URL__/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="gitube: Andrej Karpathy's repos as life lines, one line per repo through the years" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="__SITE_URL__/og.png" />
+    <link rel="stylesheet" href="/src/index.css" />
+  </head>
+  <body>
+    <div class="ui-scroll h-full overflow-y-auto">
+      <div class="mx-auto flex w-full max-w-[680px] flex-col gap-10 px-5 pb-16 pt-10 text-[15px] leading-relaxed text-ui-text-dim sm:pt-14">
+        <header class="flex items-center justify-between gap-4">
+          <a href="/" class="text-[14px] font-semibold tracking-tight text-ui-accent hover:underline">gitube</a>
+          <a
+            href="/"
+            class="ui-press inline-flex h-9 items-center rounded-full border border-ui-border bg-ui-panel px-4 text-[13px] text-ui-text shadow-soft hover:border-ui-accent/60"
+            >Open the app</a
+          >
+        </header>
+
+        <section class="flex flex-col gap-4">
+          <h1 class="text-balance text-[32px] font-semibold leading-[1.1] tracking-[-0.03em] text-ui-text sm:text-[40px]">
+            How gitube works
+          </h1>
+          <p class="text-[17px] text-ui-text">
+            gitube is a Git branch visualizer for GitHub. Type <code class="font-mono text-[14px]">owner/repo</code> and it draws
+            the repository as a tube map: every branch gets its own line, forking off the default branch and merging back in, with
+            releases as named stations. Type a username instead and it draws that person's years on GitHub, one line per repo.
+          </p>
+          <p>
+            Everything runs in your browser against the GitHub API. Nothing is cloned, there is no gitube server holding your
+            data, and there is nothing to sign up for.
+          </p>
+        </section>
+
+        <section class="flex flex-col gap-3">
+          <h2 class="text-[22px] font-semibold tracking-tight text-ui-text">Draw a repo</h2>
+          <p>
+            Enter <code class="font-mono text-[14px]">owner/repo</code>, or paste a GitHub link, and press Go. gitube reads the
+            branches, finds where each one forked off and which ones were merged, and lays them out in one of three ways:
+          </p>
+          <ul class="flex list-disc flex-col gap-2 pl-5">
+            <li>
+              <strong class="text-ui-text">Metro</strong>, the default: each branch on its own straight lane, oldest commits on
+              the left. Forks and merges are interchanges.
+            </li>
+            <li>
+              <strong class="text-ui-text">Coral</strong>: the repo grows upward like a sea fan. The default branch is the stalk
+              and every other branch an arm. Its shape comes from the repo's language and history, so the same repo always grows
+              the same coral.
+            </li>
+            <li>
+              <strong class="text-ui-text">Organic</strong>: the same graph settled by force physics, which can read better for a
+              tangled merge history.
+            </li>
+          </ul>
+          <p>
+            Tagged commits are release stations, labelled <code class="font-mono text-[14px]">v2.3</code> and so on. Open pull
+            requests show on the branches they come from, with their review and checks. The cleanup tab lists merged branches
+            nobody deleted, and branches that have drifted so far from the default branch that a merge will likely hurt. Replay
+            rebuilds the map commit by commit.
+          </p>
+        </section>
+
+        <section class="flex flex-col gap-3">
+          <h2 class="text-[22px] font-semibold tracking-tight text-ui-text">Draw a person</h2>
+          <p>
+            Enter a GitHub username and gitube shows that person's coding life: when each repo was born, when it was busy, when it
+            went quiet, which languages led when, and milestones such as their first and most-starred repos. Seven views paint the
+            same life: <strong class="text-ui-text">lines</strong> (a tube map through the years),
+            <strong class="text-ui-text">constellation</strong>, <strong class="text-ui-text">phosphor</strong>,
+            <strong class="text-ui-text">htop</strong>, <strong class="text-ui-text">git log</strong>,
+            <strong class="text-ui-text">minimap</strong> and <strong class="text-ui-text">helix</strong>.
+          </p>
+          <p>
+            Try <a class="text-ui-accent hover:underline" href="/?user=karpathy&amp;view=lines">Andrej Karpathy's fifteen years</a>
+            or <a class="text-ui-accent hover:underline" href="/?user=torvalds&amp;view=helix">Linus Torvalds as a helix</a>.
+          </p>
+        </section>
+
+        <section class="flex flex-col gap-3">
+          <h2 class="text-[22px] font-semibold tracking-tight text-ui-text">Save and share</h2>
+          <ul class="flex list-disc flex-col gap-2 pl-5">
+            <li>The address bar is a share link: it names the repo or person and what is selected.</li>
+            <li>
+              <strong class="text-ui-text">Poster</strong>: the map as a PNG framed like a transit poster, with the repo as its
+              title, its numbers, a key of its lines and the date.
+            </li>
+            <li><strong class="text-ui-text">SVG</strong>: the map alone, sharp at any size, for a README.</li>
+            <li>A plain PNG, a silent video of the replay, or the data as a .json file you can drop back on the page later.</li>
+          </ul>
+        </section>
+
+        <section class="flex flex-col gap-3">
+          <h2 class="text-[22px] font-semibold tracking-tight text-ui-text">Privacy</h2>
+          <p>
+            Your browser talks to GitHub directly. If you add a GitHub token, it stays in this browser and is only ever sent to
+            api.github.com. gitube counts page views and feature use with self-hosted analytics that never receive the token, the
+            page's path or its query string, so they never see which repo or person you opened.
+          </p>
+        </section>
+
+        <section class="flex flex-col gap-5">
+          <h2 class="text-[22px] font-semibold tracking-tight text-ui-text">Questions</h2>
+          <div class="flex flex-col gap-1">
+            <h3 class="text-[16px] font-semibold text-ui-text">Is it free?</h3>
+            <p>Yes. gitube is free and open source under the MIT license.</p>
+          </div>
+          <div class="flex flex-col gap-1">
+            <h3 class="text-[16px] font-semibold text-ui-text">Do I need a GitHub token?</h3>
+            <p>
+              No. Without one, GitHub allows 60 requests an hour, enough for a person or a repo with a few dozen branches. The
+              sample repos on the start screen use none. A token raises the limit to 5,000 an hour and adds private repos.
+            </p>
+          </div>
+          <div class="flex flex-col gap-1">
+            <h3 class="text-[16px] font-semibold text-ui-text">Does it clone the repository?</h3>
+            <p>
+              No. It reads branches and commits through GitHub's API, so even a huge repo opens without downloading its code. It
+              draws up to 200 branches.
+            </p>
+          </div>
+          <div class="flex flex-col gap-1">
+            <h3 class="text-[16px] font-semibold text-ui-text">Can it show private repos?</h3>
+            <p>
+              Yes, with a token that can see them. In person mode their names stay hidden unless you reveal them on your own
+              screen, and no link or analytics event ever carries one.
+            </p>
+          </div>
+          <div class="flex flex-col gap-1">
+            <h3 class="text-[16px] font-semibold text-ui-text">Does it work with GitLab or Bitbucket?</h3>
+            <p>Not yet: gitube reads GitHub only.</p>
+          </div>
+        </section>
+
+        <footer class="flex flex-col gap-2 border-t border-ui-border pt-6 text-[13px] text-ui-muted">
+          <p>
+            Made by <a class="text-ui-accent hover:underline" href="https://latesailor.dev">Perfect Phanitchaleun</a>. The source
+            is on <a class="text-ui-accent hover:underline" href="https://github.com/SailmanSeeulater/gitube">GitHub</a>.
+          </p>
+          <p><a class="text-ui-accent hover:underline" href="/">Open gitube</a></p>
+        </footer>
+      </div>
+    </div>
+  </body>
+</html>

@@ -7,6 +7,7 @@
  * Pure: strings in, strings out, no DOM (image.ts turns a poster into a PNG). Every text is escaped;
  * fonts are system stacks, since an SVG drawn as an image cannot load web fonts.
  */
+import { SITE_HOST } from '../site'
 import type { MetroLayout } from '../graph/metro'
 import {
   METRO_LINE_WIDTH,
@@ -43,7 +44,7 @@ export interface SvgPicture {
   height: number
 }
 
-export const SITE = 'gitube.latesailor.dev'
+export const SITE = SITE_HOST
 const SANS = "Inter, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
 const MONO = "ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace"
 
