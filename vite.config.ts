@@ -1,10 +1,12 @@
 /// <reference types="vitest/config" />
 import { createHash } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { defaultThemeCss, themeBootScript } from './src/theme/boot.ts'
 import { DEFAULT_THEME } from './src/theme/themes.ts'
+import { SITE_URL, robotsTxt, sitemapXml } from './src/site.ts'
 
 /**
  * Puts the theme on the page before the app's JavaScript runs (see src/theme/boot.ts): the
@@ -44,6 +46,33 @@ function themeBoot(): Plugin {
 }
 
 /**
+ * What search engines read, all from src/site.ts: __SITE_URL__ in every page (canonical links,
+ * share cards, structured data) becomes SITE_URL, and robots.txt and sitemap.xml are generated,
+ * emitted into dist/ and served by the dev server too.
+ */
+function siteMeta(): Plugin {
+  const files: Record<string, { type: string; body: () => string }> = {
+    '/robots.txt': { type: 'text/plain; charset=utf-8', body: () => robotsTxt() },
+    '/sitemap.xml': { type: 'application/xml; charset=utf-8', body: () => sitemapXml() },
+  }
+  return {
+    name: 'gitube:site-meta',
+    transformIndexHtml: { order: 'pre', handler: (html) => html.replaceAll('__SITE_URL__', SITE_URL) },
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const file = files[req.url?.split('?')[0] ?? '']
+        if (!file) return next()
+        res.setHeader('Content-Type', file.type)
+        res.end(file.body())
+      })
+    },
+    generateBundle() {
+      for (const [path, file] of Object.entries(files)) this.emitFile({ type: 'asset', fileName: path.slice(1), source: file.body() })
+    },
+  }
+}
+
+/**
  * The large libraries get chunks of their own, so a deploy that only changes the app (most of them)
  * leaves them cached (assets/ is served immutable for a year; see deploy/nginx). The first visit
  * downloads the same bytes either way, in a few parallel files instead of one. The optional parts
@@ -69,10 +98,18 @@ const VENDOR_CHUNKS = [
 ]
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), themeBoot()],
+  plugins: [react(), tailwindcss(), themeBoot(), siteMeta()],
   build: {
     // the entry stays assets/index-<hash>.js, which the deploy smoke test looks for
-    rolldownOptions: { output: { codeSplitting: { groups: VENDOR_CHUNKS } } },
+    rolldownOptions: {
+      // two pages: the app, and the static about page that search engines can read without JavaScript
+      input: {
+        // keyed index, so the entry stays assets/index-<hash>.js
+        index: fileURLToPath(new URL('./index.html', import.meta.url)),
+        about: fileURLToPath(new URL('./about/index.html', import.meta.url)),
+      },
+      output: { codeSplitting: { groups: VENDOR_CHUNKS } },
+    },
   },
   test: {
     environment: 'node',

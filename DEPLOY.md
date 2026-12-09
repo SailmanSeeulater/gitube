@@ -219,6 +219,39 @@ should work; certbot renews the certificate on its own. The old web root,
 `/var/www/repo-garden`, is no longer served and can go:
 `sudo rm -r /var/www/repo-garden`.
 
+## Search engines
+
+The build writes what search engines read from `src/site.ts`: the canonical
+links, share cards and structured data in `index.html` and
+`about/index.html`, plus `robots.txt` and `sitemap.xml`. The deploy's smoke
+test checks that the live about page, robots.txt and sitemap name the site.
+
+`deploy/nginx/gitube.conf` answers paths other than `/`, `/about/` and real
+files with a 404 status (still showing the app), so search engines don't take
+every mistyped path for a copy of the home page. Install it as in "Updating
+headers or the vhost"; until then those paths get the app with a 200, which
+works but is untidy for search.
+
+To get into Google: add the site in [Search Console](https://search.google.com/search-console)
+as a **Domain** property for `latesailor.dev` (one DNS TXT record at
+Namecheap covers every subdomain), then submit `sitemap.xml` under
+Sitemaps and request indexing of `/` and `/about/` with URL Inspection. Bing
+Webmaster Tools can import the property from Search Console.
+
+## Moving to another domain
+
+1. DNS: point the new domain at the VPS (step 1).
+2. Change `SITE_URL` in `src/site.ts` and in `.github/workflows/deploy.yml`.
+   The pages, sitemap, robots.txt, analytics domain and poster footer follow.
+3. On the VPS, add the new name to the vhost's `server_name` and run
+   `sudo certbot --nginx -d <new domain>`.
+4. Make the old address a 301 to the new one, path and query string kept, as
+   `deploy/nginx/repogarden-redirect.conf` does for repogarden. Keep it for
+   good: share links and search results point at the old one.
+5. In Search Console, add the new domain, then use **Change of address** on
+   the old property so Google moves its ranking over.
+6. In Umami, change the website's domain.
+
 ## Updating headers or the vhost
 
 The pipeline only ships `dist/`. If you change a file in `deploy/nginx/`, put

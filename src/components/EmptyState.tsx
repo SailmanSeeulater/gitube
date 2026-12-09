@@ -245,6 +245,12 @@ export default function EmptyState({ onPick, onSample, sampleLoading = null, onA
               Open source
               <ExternalIcon size={11} />
             </a>
+            <span aria-hidden className="text-ui-border">
+              ·
+            </span>
+            <a href="/about/" className="text-ui-accent hover:underline">
+              How it works
+            </a>
           </p>
         </div>
 
