@@ -11,7 +11,7 @@ GitHub" code for a token and stores nothing (see "Sign in with GitHub").
 browser ─https─▶ host nginx (TLS, certbot) ─▶ /var/www/gitube (static files)
 browser ─https─▶ api.github.com             (direct, with the visitor's own token if they add one)
 browser ─https─▶ stats.latesailor.dev       (Umami: page and event counts, never the token)
-browser ─https─▶ host nginx /auth/ ─▶ 127.0.0.1:8787 gitube-auth ─▶ github.com (sign-in only)
+browser ─https─▶ host nginx /auth/ ─▶ 127.0.0.1:18787 gitube-auth ─▶ github.com (sign-in only)
 ```
 
 | Thing | Value |
@@ -248,7 +248,7 @@ Settings, Developer settings, GitHub Apps, **New GitHub App**:
 
 | Field | Value |
 | --- | --- |
-| Name | `gitube` (or whatever is free; the slug comes from it) |
+| Name | whatever is free; the slug comes from it (the live app is `gitube-map`) |
 | Homepage URL | `https://gitube.latesailor.dev` |
 | Callback URL | `https://gitube.latesailor.dev/`, and add `http://localhost:5173/` for local development |
 | Expire user authorization tokens | on |
@@ -302,18 +302,40 @@ Copy `deploy/systemd/gitube-auth.service` up as in step 6 (to `/tmp/`), then:
 sudo install -m 644 /tmp/gitube-auth.service /etc/systemd/system/gitube-auth.service
 sudo systemctl daemon-reload
 sudo systemctl enable --now gitube-auth
-curl -s http://127.0.0.1:8787/auth/health
+curl -s http://127.0.0.1:18787/auth/health
 ```
 
 The last line should print `{"ok":true}`. If not, `journalctl -u gitube-auth -n 20`
-says why (a missing variable, most likely).
+says why: a missing variable, or `EADDRINUSE` if something else has the port.
+Port 8787 on this VPS belongs to the portfolio's API, which is why the helper
+uses 18787. To use another, set `PORT=` in `/etc/gitube-auth.env` and change
+`proxy_pass` in `deploy/nginx/gitube-auth.conf` to match.
+
+To check the secret too, send a made-up code. `bad_verification_code` means
+GitHub accepted the secret; `incorrect_client_credentials` means it did not.
+
+```bash
+curl -s -X POST http://127.0.0.1:18787/auth/token -H 'Origin: https://gitube.latesailor.dev' -H 'Content-Type: application/json' -d '{"code":"test","code_verifier":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}'
+```
 
 ### 4. nginx (VPS, once)
 
-`deploy/nginx/gitube.conf` has two new parts: the `limit_req_zone` line above
-the `server` block and the `location /auth/` block. Add both to the live,
-certbot-managed `/etc/nginx/sites-available/gitube` (see "Updating headers or
-the vhost": edit the live file, or reinstall it and rerun certbot), then:
+The route is two small files. Copy `deploy/nginx/gitube-auth.conf` and
+`deploy/nginx/gitube-auth-limit.conf` up to `/tmp/` as in step 6, then:
+
+```bash
+sudo install -m 644 /tmp/gitube-auth-limit.conf /etc/nginx/conf.d/gitube-auth-limit.conf
+sudo install -m 644 /tmp/gitube-auth.conf /etc/nginx/snippets/gitube-auth.conf
+```
+
+In the live, certbot-managed `/etc/nginx/sites-available/gitube`, add this
+line inside the 443 `server` block, under the `gitube-headers.conf` include:
+
+```
+    include /etc/nginx/snippets/gitube-auth.conf;
+```
+
+Then test, reload and check. The last line should print `{"ok":true}`:
 
 ```bash
 sudo nginx -t && sudo systemctl reload nginx
@@ -327,8 +349,8 @@ Put the Client ID and the slug into `.env.production`
 public; the page sends them to github.com. From then on the deploy's smoke
 test warns if `/auth/health` stops answering.
 
-**Turning it off.** Empty `VITE_GITHUB_CLIENT_ID` and merge: the button goes,
-signed-in visitors keep their token until it expires, and nothing renews it.
+**Turning it off.** Empty `VITE_GITHUB_CLIENT_ID` and merge: the button
+goes. Visitors who already signed in keep renewing their token until
 `sudo systemctl disable --now gitube-auth` stops the helper.
 
 **A new secret.** Generate one in the app's settings, put it in

@@ -82,7 +82,7 @@ describe('gitube-auth', () => {
       clientId: 'Iv23',
       clientSecret: 's',
       allowedOrigins: [SITE, 'http://localhost:5173'],
-      port: 8787,
+      port: 18787,
     })
     expect(configFromEnv({}).allowedOrigins).toEqual([])
   })

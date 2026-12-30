@@ -15,7 +15,7 @@
     <meta property="og:type" content="article" />
     <meta property="og:site_name" content="gitube" />
     <meta property="og:title" content="How gitube works" />
-    <meta property="og:description" content="A tube map of any GitHub repo, and of anyone's life on GitHub. Runs in your browser: no clone, no server, no sign-up." />
+    <meta property="og:description" content="A tube map of any GitHub repo, and of anyone's life on GitHub. Runs in your browser: no clone, no sign-up." />
     <meta property="og:url" content="__SITE_URL__/about/" />
     <meta property="og:image" content="__SITE_URL__/og.png" />
     <meta property="og:image:width" content="1200" />
@@ -113,9 +113,14 @@
         <section class="flex flex-col gap-3">
           <h2 class="text-[22px] font-semibold tracking-tight text-ui-text">Privacy</h2>
           <p>
-            Your browser talks to GitHub directly. If you add a GitHub token, it stays in this browser and is only ever sent to
-            api.github.com. gitube counts page views and feature use with self-hosted analytics that never receive the token, the
-            page's path or its query string, so they never see which repo or person you opened.
+            Your browser reads repos and profiles from GitHub directly. A token you paste is kept in this browser and only ever
+            sent to api.github.com. If you sign in with GitHub instead, a small helper on gitube's server passes your token along
+            when GitHub issues or renews it. The helper stores no tokens and logs none, and the access gitube asks for is
+            read-only.
+          </p>
+          <p>
+            gitube counts page views and feature use with self-hosted analytics. They never receive the token, the page's path or
+            its query string.
           </p>
         </section>
 
@@ -129,7 +134,8 @@
             <h3 class="text-[16px] font-semibold text-ui-text">Do I need a GitHub token?</h3>
             <p>
               No. Without one, GitHub allows 60 requests an hour, enough for a person or a repo with a few dozen branches. The
-              sample repos on the start screen use none. A token raises the limit to 5,000 an hour and adds private repos.
+              sample repos on the start screen use none. Signing in with GitHub (the key button in the app) raises the limit to
+              5,000 an hour, with no token to create. You can also paste a token of your own.
             </p>
           </div>
           <div class="flex flex-col gap-1">
@@ -142,7 +148,8 @@
           <div class="flex flex-col gap-1">
             <h3 class="text-[16px] font-semibold text-ui-text">Can it show private repos?</h3>
             <p>
-              Yes, with a token that can see them. In person mode their names stay hidden unless you reveal them on your own
+              Yes. Sign in with GitHub and give gitube read-only access to the repos you pick, or paste a token that can see
+              them. In person mode their names stay hidden unless you reveal them on your own
               screen, and no link or analytics event ever carries one.
             </p>
           </div>

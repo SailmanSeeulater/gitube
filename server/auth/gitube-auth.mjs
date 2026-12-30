@@ -18,7 +18,7 @@
  *   GITHUB_CLIENT_SECRET  one of its client secrets
  *   ALLOWED_ORIGINS       comma-separated origins allowed to post here (the site, and
  *                         http://localhost:5173 for local development if wanted)
- *   PORT                  default 8787
+ *   PORT                  default 18787 (8787 is the portfolio API's on the VPS)
  */
 import { createServer } from 'node:http'
 import { pathToFileURL } from 'node:url'
@@ -136,7 +136,7 @@ export function configFromEnv(env) {
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean)
-  const port = Number(env.PORT ?? 8787)
+  const port = Number(env.PORT ?? 18787)
   return { clientId, clientSecret, allowedOrigins, port }
 }
 
