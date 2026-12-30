@@ -99,6 +99,8 @@ const VENDOR_CHUNKS = [
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), themeBoot(), siteMeta()],
+  // `npm run dev` passes sign-in requests to the helper, if one runs locally (DEPLOY.md, "Sign in with GitHub")
+  server: { proxy: { '/auth/': 'http://127.0.0.1:8787' } },
   build: {
     // the entry stays assets/index-<hash>.js, which the deploy smoke test looks for
     rolldownOptions: {

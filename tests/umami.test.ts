@@ -66,6 +66,7 @@ const APP_EVENTS: Record<AnalyticsEvent, EventData[]> = {
   'pr-overlay': [{ state: 'on' }, { state: 'off' }],
   'share-copy': [],
   'token-added': [],
+  'sign-in': [],
   'fetch-error': FETCH_ERROR_CODES.map((code) => ({ code })),
   'poster-export': [],
   // person mode's view switcher: the view, never a name

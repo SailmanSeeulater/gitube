@@ -2,13 +2,16 @@
 
 gitube goes on the Oracle VPS the same way the portfolio does: GitHub
 Actions builds it, then rsyncs the static `dist/` folder into a web root that
-the host nginx serves. There is no container and no server process, because the
-app is plain files that talk to the GitHub API from the visitor's browser.
+the host nginx serves. There is no container, because the app is plain files
+that talk to the GitHub API from the visitor's browser. The one process is the
+optional sign-in helper, a single Node file that swaps a "Sign in with
+GitHub" code for a token and stores nothing (see "Sign in with GitHub").
 
 ```
 browser ─https─▶ host nginx (TLS, certbot) ─▶ /var/www/gitube (static files)
 browser ─https─▶ api.github.com             (direct, with the visitor's own token if they add one)
 browser ─https─▶ stats.latesailor.dev       (Umami: page and event counts, never the token)
+browser ─https─▶ host nginx /auth/ ─▶ 127.0.0.1:8787 gitube-auth ─▶ github.com (sign-in only)
 ```
 
 | Thing | Value |
@@ -20,6 +23,7 @@ browser ─https─▶ stats.latesailor.dev       (Umami: page and event counts,
 | Security headers | `deploy/nginx/gitube-headers.conf` to `/etc/nginx/snippets/gitube-headers.conf` |
 | Pipeline | `.github/workflows/deploy.yml`, runs on every push to `master` |
 | Secret | `VPS_SSH_KEY`, the private half of a deploy key (`~/.ssh/gitube_deploy` in step 2; the live one was made as `~/.ssh/repogarden_deploy`) |
+| Sign-in helper | `server/auth/gitube-auth.mjs` to `/opt/gitube-auth/` (by the pipeline); `deploy/systemd/gitube-auth.service`; secrets in `/etc/gitube-auth.env` on the VPS only |
 | Analytics | Umami at https://stats.latesailor.dev; website ID in `.env.production` (`VITE_UMAMI_WEBSITE_ID`); the headers snippet needs it in its CSP first (step 6) |
 
 ## 1. DNS (Namecheap, once)
@@ -218,6 +222,126 @@ Keep the `repogarden` DNS record and its certificate for as long as old links
 should work; certbot renews the certificate on its own. The old web root,
 `/var/www/repo-garden`, is no longer served and can go:
 `sudo rm -r /var/www/repo-garden`.
+
+## Sign in with GitHub
+
+Visitors can sign in with GitHub instead of pasting a token. The page sends
+them to GitHub, GitHub sends them back with a one-time code, and the page
+posts the code to `/auth/token`. nginx passes that to the helper
+(`server/auth/gitube-auth.mjs`), which adds the app's client secret, asks
+GitHub for the token and hands it straight back. The helper keeps nothing: no
+database, no files, no cookies, and its log lines hold only the route, the
+status and the time taken. The token then lives in the visitor's browser like
+a pasted one. It lasts 8 hours, and the page renews it through `/auth/refresh`.
+
+**What it costs the VPS.** One idle Node process: about 40 to 50 MB of memory
+(capped at 128 MB by the unit) and no CPU between sign-ins. Each sign-in or
+renewal is one small request to GitHub, a few times a day per visitor who signs
+in. nginx limits each address to 12 a minute.
+
+Set it up in this order. Until step 5 the button stays hidden, so nothing
+breaks halfway.
+
+### 1. Register the GitHub App (github.com, once)
+
+Settings, Developer settings, GitHub Apps, **New GitHub App**:
+
+| Field | Value |
+| --- | --- |
+| Name | `gitube` (or whatever is free; the slug comes from it) |
+| Homepage URL | `https://gitube.latesailor.dev` |
+| Callback URL | `https://gitube.latesailor.dev/`, and add `http://localhost:5173/` for local development |
+| Expire user authorization tokens | on |
+| Request user authorization (OAuth) during installation | off |
+| Enable Device Flow | off |
+| Webhook | **Active** off |
+| Repository permissions | Contents, Pull requests, Checks, Commit statuses: **Read-only**. Metadata is read-only on its own. Nothing else. |
+| Account permissions | none |
+| Where can this GitHub App be installed? | **Any account** (so visitors can give it access to their private repos) |
+
+Create it, note the **Client ID** and the slug (the end of its public page's
+address, `github.com/apps/<slug>`), then **Generate a new client secret** and
+copy it. The secret goes only into the file in step 3: never in the repo, a
+chat or an issue.
+
+A signed-in visitor reads public data with no installation. To show private
+repos they install the app on the repos they choose (the token panel links
+there).
+
+### 2. Ship the helper file
+
+Merge the change that adds it. The deploy copies `server/auth/gitube-auth.mjs`
+to `/opt/gitube-auth/` on every push to `master`, and restarts the service
+once it exists.
+
+### 3. The service (VPS, once)
+
+The helper needs Node 18 or later:
+
+```bash
+node -v || sudo apt-get install -y nodejs
+```
+
+Write the secrets file, readable by root only. `nano` opens it; paste the
+three lines with your values:
+
+```bash
+sudo install -m 600 /dev/null /etc/gitube-auth.env
+sudo nano /etc/gitube-auth.env
+```
+
+```
+GITHUB_CLIENT_ID=Iv23...
+GITHUB_CLIENT_SECRET=<the client secret>
+ALLOWED_ORIGINS=https://gitube.latesailor.dev
+```
+
+Copy `deploy/systemd/gitube-auth.service` up as in step 6 (to `/tmp/`), then:
+
+```bash
+sudo install -m 644 /tmp/gitube-auth.service /etc/systemd/system/gitube-auth.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now gitube-auth
+curl -s http://127.0.0.1:8787/auth/health
+```
+
+The last line should print `{"ok":true}`. If not, `journalctl -u gitube-auth -n 20`
+says why (a missing variable, most likely).
+
+### 4. nginx (VPS, once)
+
+`deploy/nginx/gitube.conf` has two new parts: the `limit_req_zone` line above
+the `server` block and the `location /auth/` block. Add both to the live,
+certbot-managed `/etc/nginx/sites-available/gitube` (see "Updating headers or
+the vhost": edit the live file, or reinstall it and rerun certbot), then:
+
+```bash
+sudo nginx -t && sudo systemctl reload nginx
+curl -s https://gitube.latesailor.dev/auth/health
+```
+
+### 5. Turn the button on
+
+Put the Client ID and the slug into `.env.production`
+(`VITE_GITHUB_CLIENT_ID=`, `VITE_GITHUB_APP_SLUG=`) and merge. Both are
+public; the page sends them to github.com. From then on the deploy's smoke
+test warns if `/auth/health` stops answering.
+
+**Turning it off.** Empty `VITE_GITHUB_CLIENT_ID` and merge: the button goes,
+signed-in visitors keep their token until it expires, and nothing renews it.
+`sudo systemctl disable --now gitube-auth` stops the helper.
+
+**A new secret.** Generate one in the app's settings, put it in
+`/etc/gitube-auth.env`, `sudo systemctl restart gitube-auth`, then delete the
+old one on GitHub.
+
+**Local development.** Run the helper with the dev origin allowed, and
+`npm run dev` passes `/auth/` to it (vite.config.ts). The button shows when
+`VITE_GITHUB_CLIENT_ID` is set, for example in a git-ignored `.env.local`:
+
+```bash
+GITHUB_CLIENT_ID=... GITHUB_CLIENT_SECRET=... ALLOWED_ORIGINS=http://localhost:5173 node server/auth/gitube-auth.mjs
+```
 
 ## Search engines
 

@@ -242,9 +242,18 @@ Then open http://localhost:5173.
 the Oracle VPS through GitHub Actions. One-time setup (DNS, nginx, the deploy
 key) is in [DEPLOY.md](DEPLOY.md).
 
-**Token.** Add a GitHub personal access token with the key icon for private
-repos, a much higher rate limit and, in person mode, the commits GitHub
-counted. It stays in this browser's storage and is only ever sent to GitHub.
+**Token.** The key icon opens **Sign in with GitHub**, or a field for a
+personal access token. Either gives a much higher rate limit (5,000 requests
+an hour) and, in person mode, the commits GitHub counted. The token stays in
+this browser's storage and is only ever sent to GitHub.
+
+Signing in goes through a GitHub App that asks for read-only access. GitHub
+returns a one-time code, and a small helper on gitube's server
+(`server/auth/gitube-auth.mjs`) swaps it for a token, since that step needs a
+secret no web page can hold. The helper stores nothing and logs no tokens.
+The token lasts 8 hours and renews itself. Private repos need the app
+installed on them, which the token panel links to; a pasted token with the
+`repo` scope works too. Signing out forgets the token in this browser.
 
 ## How the data is fetched
 
@@ -381,6 +390,7 @@ Repo mode sends these:
 | `pr-overlay` | `state`: `on` or `off` | once per answer from GitHub about the repo's open pull requests |
 | `share-copy` | none | the share link is copied |
 | `token-added` | none | a new token is saved |
+| `sign-in` | none | "Sign in with GitHub" is clicked (before leaving for GitHub) |
 | `fetch-error` | `code`: the error code (`not_found`, `rate_limited`, ...) | the repo fails to load: the code only |
 
 Person mode sends these (`src/profile/analytics.ts` has the rules):

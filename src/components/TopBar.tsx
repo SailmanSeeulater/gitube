@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type RefObject } from 'react'
 import { track } from '../analytics/umami'
+import { INSTALL_URL, SIGN_IN_AVAILABLE, dismissSignInMessage, forgetSignIn, signOut, startSignIn, useSignIn } from '../auth/signIn'
 import { preload } from '../lazy/chunk'
 import { exportMenuChunk, themePickerChunk } from '../lazy/parts'
 import { useAppStore } from '../store/useAppStore'
 import { getTheme } from '../theme/themes'
-import { DownloadIcon, KeyIcon, PaletteIcon, MetroIcon } from './icons'
+import { DownloadIcon, GitHubIcon, KeyIcon, PaletteIcon, MetroIcon } from './icons'
 
 /** A classic token with no scopes reads everything public, which is all gitube needs without private repos. */
 const NEW_TOKEN_URL = 'https://github.com/settings/tokens/new?description=gitube'
@@ -84,6 +85,17 @@ export default function TopBar({
   const narrow = useSyncExternalStore(subscribeNarrow, isNarrow, () => false)
   const token = useAppStore((s) => s.token)
   const setToken = useAppStore((s) => s.setToken)
+  const signIn = useSignIn()
+  const signedIn = SIGN_IN_AVAILABLE && signIn.signedIn
+
+  // A sign-in that failed on the way back from GitHub says so where the token lives: the panel
+  // opens once per new message (a ref, so StrictMode's second effect run doesn't toggle it shut).
+  const shownMessage = useRef<string | null>(null)
+  useEffect(() => {
+    if (!signIn.message || signIn.message === shownMessage.current) return
+    shownMessage.current = signIn.message
+    if (!tokenOpen) onToggleToken()
+  }, [signIn.message, tokenOpen, onToggleToken])
 
   // The token is committed to the store (and so to the query key) on Enter or blur, not on
   // every keystroke, so a half-typed token never starts a fetch that fails with 401.
@@ -199,11 +211,14 @@ export default function TopBar({
     // Enter commits and then blurs, which commits again before a re-render: the store tells whether
     // this one adds a token. The event carries nothing of it, and clearing it sends nothing.
     const added = draft.trim() !== '' && draft.trim() !== useAppStore.getState().token
+    // a token typed in by hand replaces a sign-in
+    forgetSignIn()
     setToken(draft)
     if (added) track('token-added')
   }
   const clearToken = () => {
     setDraft('')
+    forgetSignIn()
     setToken('')
   }
 
@@ -282,7 +297,15 @@ export default function TopBar({
           onClick={onToggleToken}
           aria-pressed={tokenOpen}
           aria-label="GitHub token"
-          title={token ? 'Token set. Click to edit' : 'Add a GitHub token (optional)'}
+          title={
+            signedIn
+              ? `Signed in${signIn.login ? ` as @${signIn.login}` : ' with GitHub'}`
+              : token
+                ? 'Token set. Click to edit'
+                : SIGN_IN_AVAILABLE
+                  ? 'Sign in with GitHub, or add a token (optional)'
+                  : 'Add a GitHub token (optional)'
+          }
           className={iconButton(tokenOpen)}
         >
           <KeyIcon size={16} />
@@ -365,6 +388,73 @@ export default function TopBar({
 
       {tokenOpen && (
         <div className="ui-glass ui-pop flex w-[380px] max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-2xl border border-ui-border p-3 text-[12px] shadow-soft">
+          {signIn.message && (
+            <p role="alert" className="flex items-start gap-2 rounded-lg bg-ui-warn/10 px-2.5 py-2 leading-snug text-ui-warn">
+              <span className="flex-1">{signIn.message}</span>
+              <button type="button" onClick={dismissSignInMessage} aria-label="Dismiss" className="ui-press shrink-0 text-ui-muted hover:text-ui-text">
+                ×
+              </button>
+            </p>
+          )}
+          {signedIn ? (
+            <>
+              <div className="flex items-center gap-2">
+                <GitHubIcon size={16} className="shrink-0 text-ui-text" />
+                <span className="min-w-0 flex-1 truncate text-[13px] text-ui-text">
+                  Signed in{signIn.login ? (
+                    <>
+                      {' '}
+                      as <span className="font-medium">@{signIn.login}</span>
+                    </>
+                  ) : (
+                    ' with GitHub'
+                  )}
+                </span>
+                <button
+                  type="button"
+                  onClick={signOut}
+                  className="ui-press h-8 rounded-lg px-2.5 text-ui-muted hover:bg-ui-hover hover:text-ui-text"
+                >
+                  sign out
+                </button>
+              </div>
+              <p className="leading-snug text-ui-muted">
+                read-only, 5000 requests/hour. the token stays in this browser (localStorage), goes only to api.github.com, and
+                renews itself every 8 hours.
+              </p>
+              {INSTALL_URL && (
+                <p className="leading-snug text-ui-muted">
+                  private repos:{' '}
+                  <a href={INSTALL_URL} target="_blank" rel="noreferrer" className="text-ui-accent hover:underline">
+                    give gitube read access
+                  </a>{' '}
+                  to the ones you pick.
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+          {SIGN_IN_AVAILABLE && (
+            <>
+              <button
+                type="button"
+                onClick={() => void startSignIn()}
+                disabled={signIn.working}
+                className="ui-press flex h-9 items-center justify-center gap-2 rounded-lg bg-ui-text text-[13px] font-medium text-ui-bg hover:opacity-90 disabled:opacity-60"
+              >
+                <GitHubIcon size={16} />
+                {signIn.working ? 'Signing in…' : 'Sign in with GitHub'}
+              </button>
+              <p className="leading-snug text-ui-muted">
+                read-only, 5000 requests/hour. no gitube account: the token stays in this browser.
+              </p>
+              <div className="flex items-center gap-2 text-ui-muted" aria-hidden>
+                <span className="h-px flex-1 bg-ui-border" />
+                or paste a token
+                <span className="h-px flex-1 bg-ui-border" />
+              </div>
+            </>
+          )}
           <div className="flex items-center gap-1.5">
             <input
               type="password"
@@ -375,7 +465,7 @@ export default function TopBar({
               placeholder="personal access token (optional)"
               aria-label="GitHub personal access token"
               autoComplete="off"
-              autoFocus
+              autoFocus={!SIGN_IN_AVAILABLE}
               spellCheck={false}
               className="h-8 min-w-0 flex-1 rounded-lg bg-ui-field px-2.5 font-mono text-ui-text outline-none placeholder:font-sans placeholder:text-ui-muted"
             />
@@ -410,6 +500,8 @@ export default function TopBar({
             </a>
             , so you can check.
           </p>
+            </>
+          )}
         </div>
       )}
     </div>
