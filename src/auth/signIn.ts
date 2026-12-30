@@ -5,7 +5,8 @@
  * back to the same address with a one-time code. The page posts the code to gitube's sign-in
  * helper (server/auth/gitube-auth.mjs, on the same origin at /auth/), which holds the app's
  * client secret and swaps the code for a token. From there the token is used exactly like a pasted
- * one: it lives in the store and in localStorage, and only api.github.com ever receives it.
+ * one: it lives in the store and in localStorage, and API requests take it to api.github.com alone.
+ * The helper sees tokens only in passing, when one is issued or renewed, and stores none.
  *
  * - PKCE and a random state guard the trip: the verifier and state stay in this tab's
  *   sessionStorage, so a code that did not start here is refused.

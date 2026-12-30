@@ -4,8 +4,8 @@
 
 Paste `owner/repo` and every branch gets its own line, forking off and merging
 back like a metro map. Paste a login instead and their repos become lines
-through the years, from the first commit to today. It all runs in your
-browser against the GitHub API: no clone, no server, no sign-up.
+through the years, from the first commit to today. The maps are drawn in your
+browser, straight from the GitHub API: no clone, no sign-up.
 
 **Live:** https://gitube.latesailor.dev (the old address, repogarden.latesailor.dev, redirects there with share links intact)
 
@@ -244,16 +244,20 @@ key) is in [DEPLOY.md](DEPLOY.md).
 
 **Token.** The key icon opens **Sign in with GitHub**, or a field for a
 personal access token. Either gives a much higher rate limit (5,000 requests
-an hour) and, in person mode, the commits GitHub counted. The token stays in
-this browser's storage and is only ever sent to GitHub.
+an hour) and, in person mode, the commits GitHub counted. The token is kept in
+this browser's storage. A pasted token is only ever sent to GitHub.
 
 Signing in goes through a GitHub App that asks for read-only access. GitHub
 returns a one-time code, and a small helper on gitube's server
 (`server/auth/gitube-auth.mjs`) swaps it for a token, since that step needs a
-secret no web page can hold. The helper stores nothing and logs no tokens.
-The token lasts 8 hours and renews itself. Private repos need the app
-installed on them, which the token panel links to; a pasted token with the
-`repo` scope works too. Signing out forgets the token in this browser.
+secret no web page can hold. So a sign-in token does pass through that server:
+once when it is issued, and again when it is renewed, which happens shortly
+before its 8 hours are up while gitube is open. The helper stores no tokens and
+logs none. Everything else goes from the browser straight to GitHub. Private
+repos need the app installed on them, which the token panel links to; a pasted
+token with the `repo` scope works too. Signing out forgets the token in this
+browser. The button appears only in a build with `VITE_GITHUB_CLIENT_ID` set
+([DEPLOY.md](DEPLOY.md), "Sign in with GitHub").
 
 ## How the data is fetched
 

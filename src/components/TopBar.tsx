@@ -419,8 +419,8 @@ export default function TopBar({
                 </button>
               </div>
               <p className="leading-snug text-ui-muted">
-                read-only, 5000 requests/hour. the token stays in this browser (localStorage), goes only to api.github.com, and
-                renews itself every 8 hours.
+                read-only, 5000 requests/hour. the token is kept only in this browser (localStorage) and used only with
+                api.github.com. gitube's server passes it along when it is issued and renewed, and stores nothing.
               </p>
               {INSTALL_URL && (
                 <p className="leading-snug text-ui-muted">
@@ -446,7 +446,7 @@ export default function TopBar({
                 {signIn.working ? 'Signing in…' : 'Sign in with GitHub'}
               </button>
               <p className="leading-snug text-ui-muted">
-                read-only, 5000 requests/hour. no gitube account: the token stays in this browser.
+                read-only, 5000 requests/hour. no gitube account: the token is kept only in this browser.
               </p>
               <div className="flex items-center gap-2 text-ui-muted" aria-hidden>
                 <span className="h-px flex-1 bg-ui-border" />
