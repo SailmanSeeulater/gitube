@@ -1,5 +1,6 @@
 import type { Sample } from '../samples/samples'
 import type { GitHubFetchError } from '../types'
+import { SIGN_IN_AVAILABLE, TOKEN_ACTION } from '../auth/signIn'
 import { formatClock } from './graphUtils'
 import { AlertIcon, CloseIcon } from './icons'
 
@@ -46,8 +47,10 @@ function copyFor(code: ErrorCode, resetAt: string | null | undefined, message: s
     case 'not_found':
       return {
         title: 'repo not found',
-        hint: 'check the spelling. private repos only appear with a token that can read them.',
-        tokenAction: 'add a token',
+        hint: SIGN_IN_AVAILABLE
+          ? 'check the spelling. private repos only appear once you sign in and give gitube access to them, or with a token that can read them.'
+          : 'check the spelling. private repos only appear with a token that can read them.',
+        tokenAction: TOKEN_ACTION,
       }
     case 'not_a_user':
       // No token action: a token cannot turn an organization into a user.
@@ -58,8 +61,8 @@ function copyFor(code: ErrorCode, resetAt: string | null | undefined, message: s
     case 'rate_limited':
       return {
         title: 'GitHub rate limit reached',
-        hint: `${reset ? `resets at ${reset}. ` : ''}anonymous access allows 60 requests an hour; a personal access token allows 5000.`,
-        tokenAction: 'add a token',
+        hint: `${reset ? `resets at ${reset}. ` : ''}anonymous access allows 60 requests an hour; ${SIGN_IN_AVAILABLE ? 'signing in with GitHub' : 'a personal access token'} allows 5000.`,
+        tokenAction: TOKEN_ACTION,
       }
     case 'unauthorized':
       return {

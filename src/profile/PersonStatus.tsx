@@ -1,3 +1,4 @@
+import { SIGN_IN_AVAILABLE } from '../auth/signIn'
 import type { ProfileData } from '../types'
 import { useAppStore } from '../store/useAppStore'
 import { formatClock, relativeTime } from '../components/graphUtils'
@@ -123,10 +124,10 @@ export default function PersonStatus({ profile, timeline, cachedAt, hasToken, on
         <button
           type="button"
           onClick={onAddToken}
-          title="With a token, person mode reads the commits GitHub counted, day by day, the contribution calendar and the first pull request and issue (GitHub's GraphQL API), and the hourly limit goes from 60 requests to 5000."
+          title="Signed in or with a token, person mode reads the commits GitHub counted, day by day, the contribution calendar and the first pull request and issue (GitHub's GraphQL API), and the hourly limit goes from 60 requests to 5000."
           className="text-[11px] text-ui-accent hover:underline"
         >
-          add a token for commits
+          {SIGN_IN_AVAILABLE ? 'sign in for commits' : 'add a token for commits'}
         </button>
       )}
       {remaining !== null && cachedAt === null && (

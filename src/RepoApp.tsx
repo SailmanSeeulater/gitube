@@ -640,7 +640,18 @@ export default function RepoApp({ onUser, initial }: RepoAppProps) {
         )}
       </div>
 
-      {showEmpty && <EmptyState onPick={pickExample} onSample={openSample} sampleLoading={sampleLoading} onAddToken={openToken} />}
+      {showEmpty && (
+        <EmptyState
+          value={input}
+          onChange={setInput}
+          onSubmit={submit}
+          inputRef={inputRef}
+          onPick={pickExample}
+          onSample={openSample}
+          sampleLoading={sampleLoading}
+          onAddToken={openToken}
+        />
+      )}
       {showLoading && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
           <p role="status" className="flex items-center gap-2.5 text-[13px] text-ui-muted">
@@ -657,6 +668,7 @@ export default function RepoApp({ onUser, initial }: RepoAppProps) {
         inputRef={inputRef}
         tokenOpen={tokenOpen}
         onToggleToken={toggleToken}
+        landing={showEmpty}
         busy={isFetching}
         canExport={graph !== null}
         onExportImage={exportImage}

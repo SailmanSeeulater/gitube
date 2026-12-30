@@ -15,7 +15,7 @@
     <meta property="og:type" content="article" />
     <meta property="og:site_name" content="gitube" />
     <meta property="og:title" content="How gitube works" />
-    <meta property="og:description" content="A tube map of any GitHub repo, and of anyone's life on GitHub. Runs in your browser: no clone, no sign-up." />
+    <meta property="og:description" content="A tube map of any GitHub repo, and of anyone's life on GitHub. Paste a link and see it." />
     <meta property="og:url" content="__SITE_URL__/about/" />
     <meta property="og:image" content="__SITE_URL__/og.png" />
     <meta property="og:image:width" content="1200" />
@@ -119,8 +119,9 @@
             read-only.
           </p>
           <p>
-            gitube counts page views and feature use with self-hosted analytics. They never receive the token, the page's path or
-            its query string.
+            gitube counts page views and feature use with self-hosted analytics. They never receive the token or the full page
+            address. When you are not signed in, they do count which public repo or profile was opened. The
+            <a class="text-ui-accent hover:underline" href="/privacy/">privacy policy</a> has the details.
           </p>
         </section>
 
@@ -164,7 +165,10 @@
             Made by <a class="text-ui-accent hover:underline" href="https://latesailor.dev">Perfect Phanitchaleun</a>. The source
             is on <a class="text-ui-accent hover:underline" href="https://github.com/SailmanSeeulater/gitube">GitHub</a>.
           </p>
-          <p><a class="text-ui-accent hover:underline" href="/">Open gitube</a></p>
+          <p class="flex flex-wrap gap-x-4 gap-y-1">
+            <a class="text-ui-accent hover:underline" href="/">Open gitube</a>
+            <a class="text-ui-accent hover:underline" href="/privacy/">Privacy policy</a>
+          </p>
         </footer>
       </div>
     </div>

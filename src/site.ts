@@ -11,7 +11,7 @@ export const SITE_URL = 'https://gitube.latesailor.dev'
 export const SITE_HOST = new URL(SITE_URL).host
 
 /** The pages search engines should know about, as paths under SITE_URL. */
-export const SITE_PAGES: readonly string[] = ['/', '/about/']
+export const SITE_PAGES: readonly string[] = ['/', '/about/', '/privacy/']
 
 /** robots.txt: everything may be crawled, and the sitemap is here. */
 export function robotsTxt(siteUrl: string = SITE_URL): string {

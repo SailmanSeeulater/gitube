@@ -2,17 +2,24 @@ import { describe, expect, it } from 'vitest'
 import { SITE_HOST, SITE_PAGES, SITE_URL, robotsTxt, sitemapXml } from '../src/site'
 import indexHtml from '../index.html?raw'
 import aboutHtml from '../about/index.html?raw'
+import privacyHtml from '../privacy/index.html?raw'
 import emptyState from '../src/components/EmptyState.tsx?raw'
+import topBar from '../src/components/TopBar.tsx?raw'
+import * as storageKeys from '../src/storageKeys'
+import { CACHE_MAX_REPOS } from '../src/api/repoCache'
+import { PROFILE_CACHE_MAX } from '../src/api/profileCache'
 
 const FILES: Record<string, string> = {
   'index.html': indexHtml,
   'about/index.html': aboutHtml,
+  'privacy/index.html': privacyHtml,
   'src/components/EmptyState.tsx': emptyState,
 }
 const page = (file: string) => FILES[file]
 const PAGES = [
-  { file: 'index.html', path: '/' },
-  { file: 'about/index.html', path: '/about/' },
+  { file: 'index.html', path: '/', title: 'gitube' },
+  { file: 'about/index.html', path: '/about/', title: 'How gitube works' },
+  { file: 'privacy/index.html', path: '/privacy/', title: 'gitube privacy policy' },
 ]
 
 describe('site', () => {
@@ -37,7 +44,7 @@ describe('site', () => {
     expect([...SITE_PAGES].sort()).toEqual(PAGES.map((p) => p.path).sort())
   })
 
-  describe.each(PAGES)('$file', ({ file, path }) => {
+  describe.each(PAGES)('$file', ({ file, path, title: starts }) => {
     const html = page(file)
 
     it('takes its address from src/site.ts, never a hard-coded one', () => {
@@ -48,7 +55,7 @@ describe('site', () => {
 
     it('has a title, a description of a search-result length, and one h1', () => {
       const title = html.match(/<title>([^<]+)<\/title>/)?.[1] ?? ''
-      expect(title.startsWith(path === '/' ? 'gitube' : 'How gitube works')).toBe(true)
+      expect(title.startsWith(starts)).toBe(true)
       expect(title.length).toBeLessThanOrEqual(65)
       const description = html.match(/<meta name="description" content="([^"]+)"/)?.[1] ?? ''
       expect(description.length).toBeGreaterThanOrEqual(70)
@@ -68,5 +75,25 @@ describe('site', () => {
   it('links the start screen to the about page, so crawlers find it', () => {
     expect(page('src/components/EmptyState.tsx')).toContain('href="/about/"')
     expect(page('index.html')).toContain('href="/about/"')
+  })
+
+  it('links the privacy policy from every page, and from the token panel', () => {
+    for (const file of ['src/components/EmptyState.tsx', 'index.html', 'about/index.html']) expect(page(file)).toContain('href="/privacy/"')
+    expect(topBar).toContain('href="/privacy/"')
+  })
+
+  // The policy makes promises about numbers and storage that live in the code: a change to one
+  // of these means reading the policy again (and moving its date).
+  it('keeps the privacy policy in step with the code', () => {
+    expect(privacyHtml).toMatch(/In effect from <time datetime="\d{4}-\d{2}-\d{2}">/)
+    expect(privacyHtml).toContain(`up to ${CACHE_MAX_REPOS} repos and ${PROFILE_CACHE_MAX} profiles`)
+    expect(Object.keys(storageKeys).sort()).toEqual([
+      'LAYOUT_STORAGE_KEY',
+      'SIGN_IN_PENDING_KEY',
+      'SIGN_IN_SESSION_KEY',
+      'SOUND_STORAGE_KEY',
+      'THEME_STORAGE_KEY',
+      'TOKEN_STORAGE_KEY',
+    ])
   })
 })

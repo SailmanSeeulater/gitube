@@ -5,7 +5,7 @@
 Paste `owner/repo` and every branch gets its own line, forking off and merging
 back like a metro map. Paste a login instead and their repos become lines
 through the years, from the first commit to today. The maps are drawn in your
-browser, straight from the GitHub API: no clone, no sign-up.
+browser, straight from the GitHub API, and nothing is cloned.
 
 **Live:** https://gitube.latesailor.dev (the old address, repogarden.latesailor.dev, redirects there with share links intact)
 
@@ -366,6 +366,11 @@ Each view's legend lists these:
 
 ## Privacy and analytics
 
+The [privacy policy](https://gitube.latesailor.dev/privacy/) says what is
+collected in plain words. It lives in `privacy/index.html`: when a change here,
+in the browser's storage or in the server's logging makes it untrue, update it
+and its date.
+
 The live site counts visits with Umami, self-hosted at `stats.latesailor.dev`.
 The tracker sets no cookies and writes nothing to the browser's storage.
 
@@ -425,7 +430,7 @@ which it works out the location, browser, OS and device type.
   A cached copy is never named. No event names a private repo.
 - Every value is checked on the way out: anything that looks like a token or
   a query string is dropped, and strings are cut to 50 characters.
-- Do Not Track is honoured, and only `gitube.latesailor.dev` is counted.
+- Do Not Track and Global Privacy Control are honoured, and only `gitube.latesailor.dev` is counted.
   To stop counting your own visits, run
   `localStorage.setItem('umami.disabled', '1')` in the console on the live site.
 

@@ -43,7 +43,7 @@ describe('App', () => {
 
   it('renders repo mode for a repo link, and the person-mode slot for a user link', () => {
     const repo = render('?repo=expressjs/express')
-    expect(repo).toContain('aria-label="GitHub repository or user"')
+    expect(repo).toContain('aria-label="GitHub link, owner/repo or username"')
     expect(repo).toContain('value="expressjs/express"')
     expect(repo).not.toContain('loading person mode')
     const person = render('?user=octocat')

@@ -4,6 +4,7 @@
  * overrides its title and hint only where a repo's words would be wrong for a user, and says
  * whether a token would help.
  */
+import { SIGN_IN_AVAILABLE, TOKEN_ACTION } from '../auth/signIn'
 import type { GitHubFetchError, ProfileData } from '../types'
 import { formatClock } from '../components/graphUtils'
 import { repoKey } from './privacy'
@@ -96,8 +97,8 @@ export function emptyLifeNote(
     if (hasToken || profile.fallback !== null) return { title: `${profile.login} has no public repos yet` }
     return {
       title: `${profile.login} has no public repos yet`,
-      hint: 'with a token, repos they contributed to show too.',
-      action: { kind: 'token', label: 'add a token' },
+      hint: `${SIGN_IN_AVAILABLE ? 'signed in' : 'with a token'}, repos they contributed to show too.`,
+      action: { kind: 'token', label: TOKEN_ACTION },
     }
   }
   if (lanes.every((lane) => hidden.has(repoKey(lane.repo)))) {

@@ -66,6 +66,9 @@ const CONFIG = signInConfig()
 /** Whether this build offers "Sign in with GitHub". */
 export const SIGN_IN_AVAILABLE = CONFIG.clientId !== ''
 
+/** What the nudges that open the token panel say: signing in is the easier way, where it is offered. */
+export const TOKEN_ACTION = SIGN_IN_AVAILABLE ? 'sign in with GitHub' : 'add a token'
+
 /** Where a signed-in visitor gives the app access to private repos, or null without a slug. */
 export const INSTALL_URL = CONFIG.appSlug ? `https://github.com/apps/${CONFIG.appSlug}/installations/new` : null
 
