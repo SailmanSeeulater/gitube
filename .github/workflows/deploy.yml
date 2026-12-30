@@ -94,8 +94,8 @@ jobs:
             "sudo find '$WEB_ROOT/assets' -type f -mtime +30 -delete"
 
       # The sign-in helper (server/auth/gitube-auth.mjs): one file, copied next to the web root and
-      # restarted. try-restart does nothing until the service is set up (DEPLOY.md, "Sign in with
-      # GitHub"), so the deploy works before and after.
+      # restarted. Until the service is set up (DEPLOY.md, "Sign in with GitHub") there is nothing to
+      # restart, and systemctl would fail on the missing unit, so that is checked first.
       - name: Update the sign-in helper
         run: |
           SSH=(ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "$VPS_USER@$VPS_HOST")
@@ -103,7 +103,7 @@ jobs:
           rsync -tz --checksum --chmod=F644 --chown=root:root --rsync-path="sudo rsync" \
             -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes" \
             server/auth/gitube-auth.mjs "$VPS_USER@$VPS_HOST:/opt/gitube-auth/gitube-auth.mjs"
-          "${SSH[@]}" "sudo systemctl try-restart gitube-auth"
+          "${SSH[@]}" "if systemctl cat gitube-auth.service >/dev/null 2>&1; then sudo systemctl try-restart gitube-auth; else echo 'gitube-auth is not set up on this server; skipping the restart'; fi"
 
       # The page, the right build, and the security policy that lets it reach GitHub and Umami.
       # The headers snippet goes to the VPS by hand (DEPLOY.md, step 6), so a merge that came before
@@ -125,7 +125,8 @@ jobs:
           # The sign-in helper answers once it is set up. Only a warning: the button stays hidden
           # until VITE_GITHUB_CLIENT_ID is set, and setting up the helper is done by hand.
           if grep -q '^VITE_GITHUB_CLIENT_ID=.' .env.production; then
-            curl -fsS "$SITE_URL/auth/health" | grep -q '"ok":true' \
+            # retried: the helper was restarted moments ago
+            curl -fsS --retry 5 --retry-delay 1 "$SITE_URL/auth/health" | grep -q '"ok":true' \
               || echo "::warning::Sign-in is turned on in .env.production but $SITE_URL/auth/health does not answer (DEPLOY.md, \"Sign in with GitHub\")."
           fi
           # The old domain should send old share links on, query string and all. Only a warning:
