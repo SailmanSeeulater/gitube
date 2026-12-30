@@ -1,3 +1,4 @@
+import { TOKEN_ACTION } from '../auth/signIn'
 import { useEffect, useMemo } from 'react'
 import type { GraphNode, PullSummary } from '../types'
 import { LOOKUP_COST } from '../api/pulls'
@@ -181,7 +182,7 @@ export default function PrBlock({ node, prs, pulls, palette, fallback }: PrBlock
                   <>
                     {' · '}
                     <button type="button" onClick={pulls.onAddToken} className={linkClass}>
-                      add a token
+                      {TOKEN_ACTION}
                     </button>
                   </>
                 )}

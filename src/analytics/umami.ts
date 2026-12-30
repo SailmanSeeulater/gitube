@@ -203,6 +203,8 @@ export function initAnalytics(env: AnalyticsEnv = import.meta.env): boolean {
     if (!env.PROD) return false
     const id = env.VITE_UMAMI_WEBSITE_ID?.trim() ?? ''
     if (!WEBSITE_ID_RE.test(id)) return false
+    // Global Privacy Control: the browser asks not to be tracked. (The tracker itself honours Do Not Track.)
+    if (typeof navigator !== 'undefined' && (navigator as { globalPrivacyControl?: boolean }).globalPrivacyControl === true) return false
     if (typeof window === 'undefined' || typeof document === 'undefined') return false
     // already added, or waiting for the load event to be
     if (window[BEFORE_SEND_GLOBAL] || document.querySelector(`script[src="${UMAMI_HOST}/script.js"]`)) return false

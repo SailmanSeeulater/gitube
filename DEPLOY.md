@@ -372,7 +372,7 @@ links, share cards and structured data in `index.html` and
 `about/index.html`, plus `robots.txt` and `sitemap.xml`. The deploy's smoke
 test checks that the live about page, robots.txt and sitemap name the site.
 
-`deploy/nginx/gitube.conf` answers paths other than `/`, `/about/` and real
+`deploy/nginx/gitube.conf` answers paths other than `/`, `/about/`, `/privacy/` and real
 files with a 404 status (still showing the app), so search engines don't take
 every mistyped path for a copy of the home page. Install it as in "Updating
 headers or the vhost"; until then those paths get the app with a 200, which
@@ -381,7 +381,7 @@ works but is untidy for search.
 To get into Google: add the site in [Search Console](https://search.google.com/search-console)
 as a **Domain** property for `latesailor.dev` (one DNS TXT record at
 Namecheap covers every subdomain), then submit `sitemap.xml` under
-Sitemaps and request indexing of `/` and `/about/` with URL Inspection. Bing
+Sitemaps and request indexing of `/`, `/about/` and `/privacy/` with URL Inspection. Bing
 Webmaster Tools can import the property from Search Console.
 
 ## Moving to another domain

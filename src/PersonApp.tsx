@@ -83,7 +83,9 @@ function EmptyLife({ profile, lanes, hasToken, onAddToken }: {
         <button
           type="button"
           onClick={note.action.kind === 'token' ? onAddToken : showAll}
-          className="pointer-events-auto mt-1 rounded-lg bg-ui-accent/15 px-2.5 py-1 text-[12px] font-medium text-ui-accent hover:bg-ui-accent/25"
+          // a style, not a class: the class would be a rule only this lazy part uses (lazy/parts.test.ts)
+          style={{ pointerEvents: 'auto' }}
+          className="mt-1 rounded-lg bg-ui-accent/15 px-2.5 py-1 text-[12px] font-medium text-ui-accent hover:bg-ui-accent/25"
         >
           {note.action.label}
         </button>

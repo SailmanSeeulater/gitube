@@ -47,6 +47,8 @@ export interface TopBarProps {
   inputRef: RefObject<HTMLInputElement | null>
   tokenOpen: boolean
   onToggleToken: () => void
+  /** the start screen is up: it has the address field, so the bar leaves its own out */
+  landing?: boolean
   busy: boolean
   /** a repo is loaded, so there is something to save */
   canExport: boolean
@@ -71,6 +73,7 @@ export default function TopBar({
   inputRef,
   tokenOpen,
   onToggleToken,
+  landing = false,
   busy,
   canExport,
   canExportData,
@@ -87,6 +90,8 @@ export default function TopBar({
   const setToken = useAppStore((s) => s.setToken)
   const signIn = useSignIn()
   const signedIn = SIGN_IN_AVAILABLE && signIn.signedIn
+  /** nobody signed in and no token set: the bar offers signing in by name, not as a bare key */
+  const offerSignIn = SIGN_IN_AVAILABLE && !signIn.signedIn && !token
 
   // A sign-in that failed on the way back from GitHub says so where the token lives: the panel
   // opens once per new message (a ref, so StrictMode's second effect run doesn't toggle it shut).
@@ -245,7 +250,7 @@ export default function TopBar({
       }`}
     >
       <div
-        role="search"
+        role={landing ? undefined : 'search'}
         className="ui-glass ui-field-frame flex min-w-0 items-center gap-1 rounded-2xl border border-ui-border p-1.5 text-[13px] shadow-soft"
       >
         <a
@@ -256,6 +261,10 @@ export default function TopBar({
         >
           <MetroIcon size={17} />
         </a>
+        {landing ? (
+          <span className="pr-2 text-[14px] font-semibold tracking-tight text-ui-text">gitube</span>
+        ) : (
+          <>
         <input
           ref={inputRef}
           type="text"
@@ -264,8 +273,8 @@ export default function TopBar({
           value={value}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={onKeyDown}
-          placeholder={narrow ? 'repo or user' : 'owner/repo or username'}
-          aria-label="GitHub repository or user"
+          placeholder={narrow ? 'GitHub link' : 'paste a GitHub link, or owner/repo'}
+          aria-label="GitHub link, owner/repo or username"
           aria-keyshortcuts="/"
           autoComplete="off"
           autoCorrect="off"
@@ -291,12 +300,14 @@ export default function TopBar({
           {busy && <span aria-hidden className="h-3 w-3 animate-spin rounded-full border-[1.5px] border-current border-t-transparent" />}
           {busy ? 'loading' : 'Go'}
         </button>
+          </>
+        )}
         <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-ui-border max-sm:hidden" />
         <button
           type="button"
           onClick={onToggleToken}
-          aria-pressed={tokenOpen}
-          aria-label="GitHub token"
+          aria-expanded={tokenOpen}
+          aria-label={offerSignIn ? 'Sign in with GitHub' : signedIn ? 'GitHub account' : 'GitHub token'}
           title={
             signedIn
               ? `Signed in${signIn.login ? ` as @${signIn.login}` : ' with GitHub'}`
@@ -306,9 +317,14 @@ export default function TopBar({
                   ? 'Sign in with GitHub, or add a token (optional)'
                   : 'Add a GitHub token (optional)'
           }
-          className={iconButton(tokenOpen)}
+          className={
+            offerSignIn && (landing || !narrow)
+              ? 'ui-press flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-ui-accent/60 px-2.5 font-medium text-ui-text hover:bg-ui-hover'
+              : iconButton(tokenOpen)
+          }
         >
-          <KeyIcon size={16} />
+          {SIGN_IN_AVAILABLE && (offerSignIn || signedIn) ? <GitHubIcon size={16} /> : <KeyIcon size={16} />}
+          {offerSignIn && (landing || !narrow) && 'Sign in'}
           {token && <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-ui-accent ring-2 ring-ui-panel" aria-hidden />}
         </button>
         <button
@@ -446,7 +462,11 @@ export default function TopBar({
                 {signIn.working ? 'Signing in…' : 'Sign in with GitHub'}
               </button>
               <p className="leading-snug text-ui-muted">
-                read-only, 5000 requests/hour. no gitube account: the token is kept only in this browser.
+                recommended: 5000 requests/hour instead of 60, enough for bigger repos. read-only, and the token is kept only in
+                this browser.{' '}
+                <a href="/privacy/" className="text-ui-accent hover:underline">
+                  privacy policy
+                </a>
               </p>
               <div className="flex items-center gap-2 text-ui-muted" aria-hidden>
                 <span className="h-px flex-1 bg-ui-border" />

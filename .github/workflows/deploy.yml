@@ -113,6 +113,7 @@ jobs:
           curl -fsS "$SITE_URL/" | grep -q "<title>gitube"
           # what search engines read: the about page, robots.txt and the sitemap, all naming SITE_URL
           curl -fsS "$SITE_URL/about/" | grep -q "<link rel=\"canonical\" href=\"$SITE_URL/about/\""
+          curl -fsS "$SITE_URL/privacy/" | grep -q "<link rel=\"canonical\" href=\"$SITE_URL/privacy/\""
           curl -fsS "$SITE_URL/robots.txt" | grep -q "^Sitemap: $SITE_URL/sitemap.xml"
           curl -fsS "$SITE_URL/sitemap.xml" | grep -q "<loc>$SITE_URL/about/</loc>"
           asset=$(grep -o '/assets/index-[A-Za-z0-9_-]*\.js' dist/index.html | head -1)

@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark light" />
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- __SITE_URL__ is filled in from src/site.ts at build time (vite.config.ts, siteMeta) -->
+    <title>gitube privacy policy: what it collects and why</title>
+    <meta name="description" content="What gitube collects, why, how long it is kept, and how to turn it off. No ads, no cookies, no selling data. Signing in with GitHub is optional and read-only." />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="__SITE_URL__/privacy/" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="gitube" />
+    <meta property="og:title" content="gitube privacy policy" />
+    <meta property="og:description" content="What gitube collects, why, and how to turn it off." />
+    <meta property="og:url" content="__SITE_URL__/privacy/" />
+    <meta property="og:image" content="__SITE_URL__/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="gitube: Andrej Karpathy's repos as life lines, one line per repo through the years" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="__SITE_URL__/og.png" />
+    <link rel="stylesheet" href="/src/index.css" />
+  </head>
+  <body>
+    <div class="ui-scroll h-full overflow-y-auto">
+      <div class="mx-auto flex w-full max-w-[680px] flex-col gap-10 px-5 pb-16 pt-10 text-[15px] leading-relaxed text-ui-text-dim sm:pt-14">
+        <header class="flex items-center justify-between gap-4">
+          <a href="/" class="text-[14px] font-semibold tracking-tight text-ui-accent hover:underline">gitube</a>
+          <a
+            href="/"
+            class="ui-press inline-flex h-9 items-center rounded-full border border-ui-border bg-ui-panel px-4 text-[13px] text-ui-text shadow-soft hover:border-ui-accent/60"
+            >Open the app</a
+          >
+        </header>
+
+        <main class="flex flex-col gap-10">
+        <section class="flex flex-col gap-3">
+          <h1 class="text-balance text-[32px] font-semibold leading-[1.1] tracking-[-0.03em] text-ui-text sm:text-[40px]">
+            Privacy policy
+          </h1>
+          <p class="text-[14px] text-ui-muted">In effect from <time datetime="2026-12-30">December 30, 2026</time></p>
+        </section>
+
+        <section id="short" class="flex scroll-mt-6 flex-col gap-3">
+          <h2 class="text-[22px] font-semibold tracking-tight text-ui-text">The short version</h2>
+          <ul class="flex list-disc flex-col gap-2 pl-5">
+            <li>No ads, no cookies, and your data is never sold.</li>
+            <li>Maps are drawn in your browser from GitHub&rsquo;s API. Repo data does not pass through gitube&rsquo;s server.</li>
+            <li>Signing in is optional and read-only. Your token is kept in your browser, not on the server.</li>
+            <li>Visits and feature use are counted. If you are not signed in, that includes which public repo or profile you opened.</li>
+            <li>The web server keeps a log for about two weeks. It holds your IP address and the address of the page you opened.</li>
+          </ul>
+        </section>
+
+        <section id="who" class="flex scroll-mt-6 flex-col gap-3">
+          <h2 class="text-[22px] font-semibold tracking-tight text-ui-text">Who runs gitube</h2>
+          <p>gitube is a personal project run by <a class="text-ui-accent hover:underline" href="https://latesailor.dev">Perfect Phanitchaleun</a>, who is responsible for the data described here. &ldquo;We&rdquo; on this page means that one person. See <a class="text-ui-accent hover:underline" href="#contact">Contact</a> for how to get in touch.</p>
+        </section>
+
+        <section id="collect" class="flex scroll-mt-6 flex-col gap-3">
+          <h2 class="text-[22px] font-semibold tracking-tight text-ui-text">What we collect, and why</h2>
+          <table class="block w-full border-collapse text-left text-[14px] sm:table">
+            <caption class="sr-only">What gitube collects</caption>
+            <thead class="sr-only sm:not-sr-only sm:table-header-group">
+              <tr><th scope="col" class="py-2 pr-4 font-semibold text-ui-text">What</th><th scope="col" class="py-2 pr-4 font-semibold text-ui-text">What it holds</th><th scope="col" class="py-2 pr-4 font-semibold text-ui-text">Why</th><th scope="col" class="py-2 pr-4 font-semibold text-ui-text">Kept for</th></tr>
+            </thead>
+            <tbody class="block sm:table-row-group">
+                <tr class="block border-t border-ui-border py-2 align-top sm:table-row sm:py-0">
+                  <th scope="row" class="block pb-1.5 text-left font-semibold text-ui-text sm:table-cell sm:py-2.5 sm:pr-4 sm:font-medium">Server log</th>
+                  <td class="block pb-1.5 sm:table-cell sm:py-2.5 sm:pr-4"><span class="font-medium text-ui-text sm:hidden">What it holds: </span>IP address, time, the address you opened, the page you came from, and your browser type</td>
+                  <td class="block pb-1.5 sm:table-cell sm:py-2.5 sm:pr-4"><span class="font-medium text-ui-text sm:hidden">Why: </span>To keep the site running and stop abuse</td>
+                  <td class="block pb-1.5 sm:table-cell sm:py-2.5 sm:pr-4"><span class="font-medium text-ui-text sm:hidden">Kept for: </span>About two weeks, then deleted automatically</td>
+                </tr>
+                <tr class="block border-t border-ui-border py-2 align-top sm:table-row sm:py-0">
+                  <th scope="row" class="block pb-1.5 text-left font-semibold text-ui-text sm:table-cell sm:py-2.5 sm:pr-4 sm:font-medium">Usage counts</th>
+                  <td class="block pb-1.5 sm:table-cell sm:py-2.5 sm:pr-4"><span class="font-medium text-ui-text sm:hidden">What it holds: </span>What was used (for example a layout or an export), the site you came from, browser, device type, screen size, language and approximate location</td>
+                  <td class="block pb-1.5 sm:table-cell sm:py-2.5 sm:pr-4"><span class="font-medium text-ui-text sm:hidden">Why: </span>To learn what works and what is worth building</td>
+                  <td class="block pb-1.5 sm:table-cell sm:py-2.5 sm:pr-4"><span class="font-medium text-ui-text sm:hidden">Kept for: </span>No fixed limit yet; deleted by hand</td>
+                </tr>
+                <tr class="block border-t border-ui-border py-2 align-top sm:table-row sm:py-0">
+                  <th scope="row" class="block pb-1.5 text-left font-semibold text-ui-text sm:table-cell sm:py-2.5 sm:pr-4 sm:font-medium">Sign-in helper log</th>
+                  <td class="block pb-1.5 sm:table-cell sm:py-2.5 sm:pr-4"><span class="font-medium text-ui-text sm:hidden">What it holds: </span>Which step ran, whether it worked, and how long it took</td>
+                  <td class="block pb-1.5 sm:table-cell sm:py-2.5 sm:pr-4"><span class="font-medium text-ui-text sm:hidden">Why: </span>To fix sign-in when it breaks</td>
+                  <td class="block pb-1.5 sm:table-cell sm:py-2.5 sm:pr-4"><span class="font-medium text-ui-text sm:hidden">Kept for: </span>Until the server clears old system logs</td>
+                </tr>
+            </tbody>
+          </table>
+          <p><strong class="text-ui-text">Share links name what they show.</strong> When you open or reload a link such as <code class="whitespace-nowrap font-mono text-[14px]">?repo=owner/name</code>, that name is part of the address, so it appears in the server log. That includes the name of a private repo, if you open one.</p>
+          <p><strong class="text-ui-text">Usage counts and names.</strong> When you load a public repo or profile without a token, its name is counted. When you are signed in or have pasted a token, names are left out. The counts never receive your token or the full page address.</p>
+          <p>The counts are kept with Umami, which runs on gitube&rsquo;s own server. It uses your IP address to work out an approximate location and to tell visits apart, but does not save the address. It sets no cookies.</p>
+        </section>
+
+        <section id="sign-in" class="flex scroll-mt-6 flex-col gap-3">
+          <h2 class="text-[22px] font-semibold tracking-tight text-ui-text">If you sign in with GitHub</h2>
+          <p>GitHub asks you to approve gitube, then gives your browser a token that lasts 8 hours and can be renewed. We use it to read from GitHub on your behalf, and to show your username.</p>
+          <ul class="flex list-disc flex-col gap-2 pl-5">
+            <li>gitube asks for read-only access to code, pull requests, checks and commit statuses. It cannot change anything.</li>
+            <li>It can read public repos, and only the private repos you choose to give it.</li>
+            <li>Your token passes through gitube&rsquo;s server when GitHub issues or renews it. The server does not store it or write it to a log.</li>
+            <li>A token you paste yourself goes straight from your browser to GitHub and never to gitube&rsquo;s server.</li>
+          </ul>
+        </section>
+
+        <section id="browser" class="flex scroll-mt-6 flex-col gap-3">
+          <h2 class="text-[22px] font-semibold tracking-tight text-ui-text">What stays in your browser</h2>
+          <p>These are saved on your device so the app works. We cannot read them from the server.</p>
+          <table class="block w-full border-collapse text-left text-[14px] sm:table">
+            <caption class="sr-only">What gitube saves in your browser</caption>
+            <thead class="sr-only sm:not-sr-only sm:table-header-group">
+              <tr><th scope="col" class="py-2 pr-4 font-semibold text-ui-text">What</th><th scope="col" class="py-2 pr-4 font-semibold text-ui-text">Why</th><th scope="col" class="py-2 pr-4 font-semibold text-ui-text">Until</th></tr>
+            </thead>
+            <tbody class="block sm:table-row-group">
+                <tr class="block border-t border-ui-border py-2 align-top sm:table-row sm:py-0">
+                  <th scope="row" class="block pb-1.5 text-left font-semibold text-ui-text sm:table-cell sm:py-2.5 sm:pr-4 sm:font-medium">GitHub token and sign-in details</th>
+                  <td class="block pb-1.5 sm:table-cell sm:py-2.5 sm:pr-4"><span class="font-medium text-ui-text sm:hidden">Why: </span>To keep you signed in</td>
+                  <td class="block pb-1.5 sm:table-cell sm:py-2.5 sm:pr-4"><span class="font-medium text-ui-text sm:hidden">Until: </span>You sign out or clear the token</td>
+                </tr>
+                <tr class="block border-t border-ui-border py-2 align-top sm:table-row sm:py-0">
+                  <th scope="row" class="block pb-1.5 text-left font-semibold text-ui-text sm:table-cell sm:py-2.5 sm:pr-4 sm:font-medium">Recent maps: up to 8 repos and 6 profiles</th>
+                  <td class="block pb-1.5 sm:table-cell sm:py-2.5 sm:pr-4"><span class="font-medium text-ui-text sm:hidden">Why: </span>To open them again without using GitHub requests. This includes private repos you have opened</td>
+                  <td class="block pb-1.5 sm:table-cell sm:py-2.5 sm:pr-4"><span class="font-medium text-ui-text sm:hidden">Until: </span>Newer ones replace them, or you clear site data</td>
+                </tr>
+                <tr class="block border-t border-ui-border py-2 align-top sm:table-row sm:py-0">
+                  <th scope="row" class="block pb-1.5 text-left font-semibold text-ui-text sm:table-cell sm:py-2.5 sm:pr-4 sm:font-medium">Theme, layout and sound choices</th>
+                  <td class="block pb-1.5 sm:table-cell sm:py-2.5 sm:pr-4"><span class="font-medium text-ui-text sm:hidden">Why: </span>To remember them</td>
+                  <td class="block pb-1.5 sm:table-cell sm:py-2.5 sm:pr-4"><span class="font-medium text-ui-text sm:hidden">Until: </span>You clear site data</td>
+                </tr>
+                <tr class="block border-t border-ui-border py-2 align-top sm:table-row sm:py-0">
+                  <th scope="row" class="block pb-1.5 text-left font-semibold text-ui-text sm:table-cell sm:py-2.5 sm:pr-4 sm:font-medium">A one-time sign-in check</th>
+                  <td class="block pb-1.5 sm:table-cell sm:py-2.5 sm:pr-4"><span class="font-medium text-ui-text sm:hidden">Why: </span>To make sure a sign-in started in your tab</td>
+                  <td class="block pb-1.5 sm:table-cell sm:py-2.5 sm:pr-4"><span class="font-medium text-ui-text sm:hidden">Until: </span>You return from GitHub or close the tab</td>
+                </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section id="others" class="flex scroll-mt-6 flex-col gap-3">
+          <h2 class="text-[22px] font-semibold tracking-tight text-ui-text">Who else is involved</h2>
+          <ul class="flex list-disc flex-col gap-2 pl-5">
+            <li><strong class="text-ui-text">GitHub</strong> receives your IP address and the requests your browser makes for repos, profiles and profile pictures. Its <a class="text-ui-accent hover:underline" href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">privacy statement</a> covers what it does with them.</li>
+            <li><strong class="text-ui-text">Oracle Cloud</strong> hosts the server, in San Jose, California.</li>
+          </ul>
+          <p>We do not sell or rent data, share it for advertising, or use it to build a profile of you. No other company tracks you on gitube. We would hand over data only if the law required it.</p>
+        </section>
+
+        <section id="choices" class="flex scroll-mt-6 flex-col gap-3">
+          <h2 class="text-[22px] font-semibold tracking-tight text-ui-text">Your choices</h2>
+          <ul class="flex list-disc flex-col gap-2 pl-5">
+            <li><strong class="text-ui-text">Use gitube without signing in.</strong> Everything public still works, within GitHub&rsquo;s limit of 60 requests an hour.</li>
+            <li><strong class="text-ui-text">Sign out</strong> from the GitHub button in the app. This removes the token from your browser.</li>
+            <li><strong class="text-ui-text">Remove gitube&rsquo;s access</strong> at any time in your <a class="text-ui-accent hover:underline" href="https://github.com/settings/apps/authorizations">GitHub settings</a>. That cancels its tokens too.</li>
+            <li><strong class="text-ui-text">Turn off usage counts</strong> by turning on Do Not Track or Global Privacy Control in your browser. gitube honours both.</li>
+            <li><strong class="text-ui-text">Clear everything saved on your device</strong> by clearing this site&rsquo;s data in your browser settings.</li>
+          </ul>
+        </section>
+
+        <section id="rights" class="flex scroll-mt-6 flex-col gap-3">
+          <h2 class="text-[22px] font-semibold tracking-tight text-ui-text">Your rights</h2>
+          <p>You can ask for a copy of data we hold about you, or ask us to correct or delete it, wherever you live. We don&rsquo;t store names or emails, so we may need the date, time and IP address of your visit to find it.</p>
+          <p>In the EU and UK, we rely on legitimate interests for the server log and usage counts: running the site safely and improving it. You can object to that. We use your sign-in only to provide what you asked for. You can also complain to your local data protection authority.</p>
+          <p>The server is in the United States, so your data is handled there.</p>
+        </section>
+
+        <section id="children" class="flex scroll-mt-6 flex-col gap-3">
+          <h2 class="text-[22px] font-semibold tracking-tight text-ui-text">Children</h2>
+          <p>gitube is a tool for software developers. It is not aimed at children under 13, and we do not knowingly collect data about them.</p>
+        </section>
+
+        <section id="security" class="flex scroll-mt-6 flex-col gap-3">
+          <h2 class="text-[22px] font-semibold tracking-tight text-ui-text">Security</h2>
+          <p>The site is served over HTTPS, and sign-in access is read-only and expires. No site can promise perfect security. If you find a problem, please tell us.</p>
+        </section>
+
+        <section id="changes" class="flex scroll-mt-6 flex-col gap-3">
+          <h2 class="text-[22px] font-semibold tracking-tight text-ui-text">Changes to this policy</h2>
+          <p>If this policy changes, the date at the top changes with it. Every earlier version stays public in the <a class="text-ui-accent hover:underline" href="https://github.com/SailmanSeeulater/gitube/commits/master/privacy/index.html">page&rsquo;s history</a>.</p>
+        </section>
+
+        <section id="contact" class="flex scroll-mt-6 flex-col gap-3">
+          <h2 class="text-[22px] font-semibold tracking-tight text-ui-text">Contact</h2>
+          <p>For anything private, send a message on <a class="text-ui-accent hover:underline" href="https://www.linkedin.com/in/perfect-phanitchaleun">LinkedIn</a>. For general questions, <a class="text-ui-accent hover:underline" href="https://github.com/SailmanSeeulater/gitube/issues">open an issue on GitHub</a>. Issues are public, so leave personal details out.</p>
+        </section>
+
+        </main>
+
+        <footer class="flex flex-wrap gap-x-4 gap-y-2 border-t border-ui-border pt-6 text-[14px] text-ui-muted">
+          <a class="text-ui-accent hover:underline" href="/">Open gitube</a>
+          <a class="text-ui-accent hover:underline" href="/about/">How it works</a>
+          <a class="text-ui-accent hover:underline" href="https://github.com/SailmanSeeulater/gitube">Source on GitHub</a>
+        </footer>
+      </div>
+    </div>
+  </body>
+</html>

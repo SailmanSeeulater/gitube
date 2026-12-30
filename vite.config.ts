@@ -104,11 +104,12 @@ export default defineConfig({
   build: {
     // the entry stays assets/index-<hash>.js, which the deploy smoke test looks for
     rolldownOptions: {
-      // two pages: the app, and the static about page that search engines can read without JavaScript
+      // the app, and the static pages that search engines can read without JavaScript
       input: {
         // keyed index, so the entry stays assets/index-<hash>.js
         index: fileURLToPath(new URL('./index.html', import.meta.url)),
         about: fileURLToPath(new URL('./about/index.html', import.meta.url)),
+        privacy: fileURLToPath(new URL('./privacy/index.html', import.meta.url)),
       },
       output: { codeSplitting: { groups: VENDOR_CHUNKS } },
     },

@@ -1,3 +1,4 @@
+import { SIGN_IN_AVAILABLE } from '../auth/signIn'
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import type { Branch, PullSummary, RepoData, ViewMode } from '../types'
 import { track } from '../analytics/umami'
@@ -383,7 +384,7 @@ function PrCountPhrase({ pulls, search, onSearch }: { pulls: PullsView; search: 
           ? `GitHub asked for a short pause (secondary rate limit)${until}.`
           : error.limit === 'graphql'
             ? `GitHub's hourly GraphQL limit for this token is used up${until}.`
-            : `GitHub's hourly request limit is used up${until}${pulls.hasToken ? '.' : '; a token raises it.'}`
+            : `GitHub's hourly request limit is used up${until}${pulls.hasToken ? '.' : SIGN_IN_AVAILABLE ? '; signing in raises it.' : '; a token raises it.'}`
     const title = `Open pull requests could not be read: ${reason}`
     return (
       <span className="flex items-center gap-2">

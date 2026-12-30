@@ -463,6 +463,16 @@ describe('initAnalytics', () => {
     expect(initAnalytics({ PROD: true, VITE_UMAMI_WEBSITE_ID: ID })).toBe(false)
   })
 
+  it('stays off for a browser that sends Global Privacy Control', () => {
+    const { scripts, win } = stubPage()
+    vi.stubGlobal('navigator', { globalPrivacyControl: true })
+    expect(initAnalytics({ PROD: true, VITE_UMAMI_WEBSITE_ID: ID })).toBe(false)
+    expect(scripts).toHaveLength(0)
+    expect(win[BEFORE_SEND_GLOBAL]).toBeUndefined()
+    vi.stubGlobal('navigator', { globalPrivacyControl: false })
+    expect(initAnalytics({ PROD: true, VITE_UMAMI_WEBSITE_ID: ID })).toBe(true)
+  })
+
   it('adds the tracker once the page is complete, with the privacy attributes', () => {
     const { scripts, listeners, win } = stubPage('complete')
     expect(initAnalytics({ PROD: true, VITE_UMAMI_WEBSITE_ID: ` ${ID} ` })).toBe(true)

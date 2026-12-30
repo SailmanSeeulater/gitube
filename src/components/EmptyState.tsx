@@ -1,13 +1,20 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type RefObject } from 'react'
+import { SIGN_IN_AVAILABLE, startSignIn, useSignIn } from '../auth/signIn'
 import { recentRepos, sharedRepoStore, type RecentRepo } from '../api/repoCache'
+import { useAppStore } from '../store/useAppStore'
 import { useTheme } from '../theme/useTheme'
 import type { Theme } from '../theme/themes'
 import { useRateBudget } from '../hooks/useRateBudget'
 import { SAMPLES, type Sample } from '../samples/samples'
 import { formatClock, relativeTime } from './graphUtils'
-import { ExternalIcon, MetroIcon, StarIcon } from './icons'
+import { GitHubIcon, LinkIcon, StarIcon } from './icons'
 
 export interface EmptyStateProps {
+  /** the address field: what is typed so far, shared with the bar's own field */
+  value: string
+  onChange: (value: string) => void
+  onSubmit: () => void
+  inputRef: RefObject<HTMLInputElement | null>
   /** a repo ('owner/repo') or a login was picked: fill the address field and load it */
   onPick: (example: string) => void
   /** a snapshot sample was picked: open it without a request */
@@ -46,7 +53,7 @@ const MAX_RECENT = 4
 const chip =
   'ui-press group flex h-9 max-w-full items-center gap-2 rounded-full border border-ui-border bg-ui-panel px-3.5 text-[13px] text-ui-text shadow-soft hover:border-ui-accent/60'
 const chipNote = 'shrink-0 text-[11px] text-ui-muted group-hover:text-ui-text-dim'
-const rowLabel = 'w-full text-[11px] font-medium uppercase tracking-[0.08em] text-ui-muted sm:w-[4.5rem] sm:text-right'
+const rowLabel = 'w-full text-[11px] font-medium uppercase tracking-[0.08em] text-ui-muted sm:w-[3.5rem] sm:shrink-0 sm:text-left'
 
 /**
  * What gitube draws, in the active theme's colours: a trunk with three branches, one merging back.
@@ -60,7 +67,7 @@ function HeroMap({ theme }: { theme: Theme }) {
     <circle cx={cx} cy="60" r="5.5" fill={theme.canvas} stroke={theme.stationRing} strokeWidth="2.5" {...dot(delay)} />
   )
   return (
-    <svg viewBox="0 0 320 104" aria-hidden focusable="false" className="h-auto w-[min(320px,78vw)]">
+    <svg viewBox="0 0 320 104" aria-hidden focusable="false" className="h-auto w-[min(260px,64vw)]">
       <g fill="none" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round">
         <path d="M18 60H302" stroke={theme.accent} {...line(0)} />
         <path d="M72 60l28-28h68l28 28" stroke={a} {...line(260)} />
@@ -103,7 +110,7 @@ function BudgetLine({
           <>
             , or{' '}
             <button type="button" onClick={onAddToken} className="font-medium text-ui-accent hover:underline">
-              add a token
+              {SIGN_IN_AVAILABLE ? 'sign in' : 'add a token'}
             </button>{' '}
             for 5,000 an hour.
           </>
@@ -128,11 +135,105 @@ function BudgetLine({
   )
 }
 
+/** The start screen's address field: the one thing to do here, and what to paste into it. */
+function AddressForm({ value, onChange, onSubmit, inputRef }: Pick<EmptyStateProps, 'value' | 'onChange' | 'onSubmit' | 'inputRef'>) {
+  return (
+    <form
+      role="search"
+      onSubmit={(event) => {
+        event.preventDefault()
+        onSubmit()
+      }}
+      className="ui-rise flex w-full max-w-[600px] flex-col gap-2 [animation-delay:60ms]"
+    >
+      <label htmlFor="gitube-address" className="text-balance text-[14px] font-medium text-ui-text">
+        Copy your repo&rsquo;s link from GitHub and paste it here
+      </label>
+      <div className="ui-field-frame flex h-12 items-center gap-2 rounded-2xl border border-ui-border bg-ui-panel pl-3.5 pr-1.5 shadow-soft">
+        <LinkIcon size={16} className="shrink-0 text-ui-muted max-[400px]:hidden" />
+        <input
+          id="gitube-address"
+          ref={inputRef}
+          type="text"
+          inputMode="url"
+          enterKeyHint="go"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder="github.com/you/your-repo"
+          aria-describedby="gitube-address-hint"
+          aria-keyshortcuts="/"
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          className="h-full min-w-0 flex-1 bg-transparent text-[15px] text-ui-text outline-none placeholder:text-ui-muted"
+        />
+        <button
+          type="submit"
+          className="ui-press h-9 shrink-0 rounded-xl bg-ui-accent px-4 text-[14px] font-semibold text-ui-accent-text hover:opacity-90"
+        >
+          Draw map
+        </button>
+      </div>
+      <p id="gitube-address-hint" className="text-[13px] text-ui-muted">
+        You can also type <span className="font-mono text-[12px] text-ui-text-dim">owner/repo</span> or a GitHub username.
+      </p>
+    </form>
+  )
+}
+
+/**
+ * Why signing in is worth it, and the button. Gone once there is a token (signed in or pasted), when
+ * a line says who is signed in instead. It recommends and never blocks: the field above works without.
+ */
+function SignInCard() {
+  const token = useAppStore((s) => s.token)
+  const { signedIn, login, working } = useSignIn()
+  if (!SIGN_IN_AVAILABLE) return null
+  if (signedIn) {
+    return (
+      <p className="flex items-center gap-1.5 text-[13px] text-ui-text-dim">
+        <GitHubIcon size={14} className="text-ui-text" />
+        <span>Signed in{login ? ` as @${login}` : ' with GitHub'}</span>
+      </p>
+    )
+  }
+  if (token) return null
+  return (
+    <section
+      aria-labelledby="gitube-sign-in"
+      className="ui-rise flex w-full max-w-[600px] flex-col gap-3 rounded-2xl border border-ui-accent/40 bg-ui-panel p-4 text-left shadow-soft [animation-delay:90ms] sm:flex-row sm:items-center sm:gap-5"
+    >
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <h2 id="gitube-sign-in" className="text-[15px] font-semibold text-ui-text">
+          Better when you sign in
+        </h2>
+        <p className="text-pretty text-[13px] leading-relaxed text-ui-text-dim">
+          GitHub then allows 5,000 requests an hour instead of 60, enough for bigger repos. Access is read-only, and private repos
+          are included only if you pick them.
+        </p>
+      </div>
+      <div className="flex shrink-0 flex-col items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => void startSignIn()}
+          disabled={working}
+          className="ui-press flex h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-ui-text px-4 text-[14px] font-medium text-ui-bg hover:opacity-90 disabled:opacity-60"
+        >
+          <GitHubIcon size={16} />
+          {working ? 'Signing in…' : 'Sign in with GitHub'}
+        </button>
+        <span className="text-[12px] text-ui-muted">Optional</span>
+      </div>
+    </section>
+  )
+}
+
 /**
  * The start screen, shown until something is loaded: what gitube is, in a line, and one click into
  * either mode (an example repo, an example person, or a repo opened here before).
  */
-export default function EmptyState({ onPick, onSample, sampleLoading = null, onAddToken }: EmptyStateProps) {
+export default function EmptyState({ value, onChange, onSubmit, inputRef, onPick, onSample, sampleLoading = null, onAddToken }: EmptyStateProps) {
   const theme = useTheme()
   const budget = useRateBudget()
   const reset = formatClock(budget.resetAt)
@@ -152,16 +253,13 @@ export default function EmptyState({ onPick, onSample, sampleLoading = null, onA
   }, [])
 
   return (
-    // the page behind stays reachable round the column (a file dropped anywhere still opens)
-    <main className="ui-scroll pointer-events-none absolute inset-0 z-10 overflow-y-auto">
-      <div className="pointer-events-auto mx-auto flex min-h-full w-full max-w-[640px] flex-col items-center justify-center gap-7 px-5 pb-8 pt-24 text-center">
+    // The whole width scrolls. (It once let the pointer through beside the column, so the wheel did
+    // nothing there and the page seemed to freeze. Dropped files are caught on the window.)
+    <main className="ui-scroll absolute inset-0 z-10 overflow-y-auto">
+      <div className="mx-auto flex min-h-full w-full max-w-[640px] flex-col items-center justify-center gap-7 px-5 pb-8 pt-20 text-center">
         <HeroMap theme={theme} />
 
         <div className="ui-rise flex flex-col items-center gap-3">
-          <p className="flex items-center gap-1.5 text-[13px] font-semibold tracking-tight text-ui-accent">
-            <MetroIcon size={15} />
-            gitube
-          </p>
           <h1 className="text-balance text-[32px] font-semibold leading-[1.08] tracking-[-0.03em] text-ui-text sm:text-[44px]">
             A tube map of any GitHub repo.
           </h1>
@@ -171,7 +269,11 @@ export default function EmptyState({ onPick, onSample, sampleLoading = null, onA
           </p>
         </div>
 
-        <div className="ui-rise flex w-full max-w-[520px] flex-col gap-3 [animation-delay:120ms]">
+        <AddressForm value={value} onChange={onChange} onSubmit={onSubmit} inputRef={inputRef} />
+
+        <SignInCard />
+
+        <div className="ui-rise flex w-full max-w-[600px] flex-col gap-3 [animation-delay:120ms]">
           <BudgetLine budget={budget} reset={reset} onAddToken={onAddToken} />
           <div className="flex flex-wrap items-center justify-center gap-2 sm:flex-nowrap sm:justify-start">
             <span className={rowLabel} title="snapshots served with gitube: they open instantly and use no GitHub requests">
@@ -227,33 +329,6 @@ export default function EmptyState({ onPick, onSample, sampleLoading = null, onA
           )}
         </div>
 
-        <div className="ui-rise flex flex-col items-center gap-2 text-[12px] text-ui-muted [animation-delay:200ms]">
-          <p>
-            Type <span className="font-mono text-ui-text-dim">owner/repo</span> or a username in the bar above, or drop a saved{' '}
-            <span className="font-mono text-ui-text-dim">.json</span> file anywhere.
-          </p>
-          <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
-            <span>Runs in your browser</span>
-            <span aria-hidden className="text-ui-border">
-              ·
-            </span>
-            <span>No sign-up</span>
-            <span aria-hidden className="text-ui-border">
-              ·
-            </span>
-            <a href={SOURCE_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-ui-accent hover:underline">
-              Open source
-              <ExternalIcon size={11} />
-            </a>
-            <span aria-hidden className="text-ui-border">
-              ·
-            </span>
-            <a href="/about/" className="text-ui-accent hover:underline">
-              How it works
-            </a>
-          </p>
-        </div>
-
         <footer className="ui-rise flex w-full max-w-[420px] flex-col items-center gap-3 border-t border-ui-border pt-5 text-[12px] text-ui-muted [animation-delay:260ms]">
           <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
             <span>
@@ -270,11 +345,18 @@ export default function EmptyState({ onPick, onSample, sampleLoading = null, onA
               </span>
             ))}
           </p>
-          <p className="text-pretty">If gitube is useful to you, a star on GitHub would be really appreciated.</p>
-          <a href={SOURCE_URL} target="_blank" rel="noreferrer" className={chip}>
-            <StarIcon size={14} className="text-ui-accent" />
-            <span>Star gitube on GitHub</span>
-          </a>
+          <nav aria-label="About gitube" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+            <a href="/about/" className="text-ui-accent hover:underline">
+              How it works
+            </a>
+            <a href="/privacy/" className="text-ui-accent hover:underline">
+              Privacy policy
+            </a>
+            <a href={SOURCE_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-ui-accent hover:underline">
+              <StarIcon size={12} />
+              Star it on GitHub
+            </a>
+          </nav>
         </footer>
       </div>
     </main>
