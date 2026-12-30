@@ -1,0 +1,34 @@
+# Goes to /etc/systemd/system/gitube-auth.service on the VPS (DEPLOY.md, "Sign in with GitHub").
+# Runs server/auth/gitube-auth.mjs, which the deploy copies to /opt/gitube-auth/.
+
+[Unit]
+Description=gitube sign-in helper (swaps GitHub sign-in codes for tokens; stores nothing)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/node /opt/gitube-auth/gitube-auth.mjs
+# GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, ALLOWED_ORIGINS: root-only, never in the repo
+EnvironmentFile=/etc/gitube-auth.env
+Restart=on-failure
+RestartSec=2
+
+# A throwaway user with nothing to write and nowhere to look: the helper needs only the network.
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+MemoryMax=128M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target

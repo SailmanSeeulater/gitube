@@ -40,6 +40,7 @@ export type AnalyticsEvent =
   | 'pr-overlay'
   | 'share-copy'
   | 'token-added'
+  | 'sign-in'
   | 'fetch-error'
   | 'poster-export'
   | 'view-switch'

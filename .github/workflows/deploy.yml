@@ -93,6 +93,18 @@ jobs:
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "$VPS_USER@$VPS_HOST" \
             "sudo find '$WEB_ROOT/assets' -type f -mtime +30 -delete"
 
+      # The sign-in helper (server/auth/gitube-auth.mjs): one file, copied next to the web root and
+      # restarted. try-restart does nothing until the service is set up (DEPLOY.md, "Sign in with
+      # GitHub"), so the deploy works before and after.
+      - name: Update the sign-in helper
+        run: |
+          SSH=(ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "$VPS_USER@$VPS_HOST")
+          "${SSH[@]}" "sudo install -d -m 755 /opt/gitube-auth"
+          rsync -tz --checksum --chmod=F644 --chown=root:root --rsync-path="sudo rsync" \
+            -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes" \
+            server/auth/gitube-auth.mjs "$VPS_USER@$VPS_HOST:/opt/gitube-auth/gitube-auth.mjs"
+          "${SSH[@]}" "sudo systemctl try-restart gitube-auth"
+
       # The page, the right build, and the security policy that lets it reach GitHub and Umami.
       # The headers snippet goes to the VPS by hand (DEPLOY.md, step 6), so a merge that came before
       # it fails here rather than leaving the tracker silently blocked.
@@ -110,6 +122,12 @@ jobs:
             echo "::error::The live Content-Security-Policy does not allow https://stats.latesailor.dev. Install deploy/nginx/gitube-headers.conf on the VPS (DEPLOY.md, step 6), then rerun this job."
             exit 1
           }
+          # The sign-in helper answers once it is set up. Only a warning: the button stays hidden
+          # until VITE_GITHUB_CLIENT_ID is set, and setting up the helper is done by hand.
+          if grep -q '^VITE_GITHUB_CLIENT_ID=.' .env.production; then
+            curl -fsS "$SITE_URL/auth/health" | grep -q '"ok":true' \
+              || echo "::warning::Sign-in is turned on in .env.production but $SITE_URL/auth/health does not answer (DEPLOY.md, \"Sign in with GitHub\")."
+          fi
           # The old domain should send old share links on, query string and all. Only a warning:
           # the redirect is installed by hand (DEPLOY.md, "The old address").
           curl -fsSI "$OLD_SITE_URL/?repo=octocat/Hello-World" | grep -qi "^location: $SITE_URL/?repo=octocat/Hello-World" \
