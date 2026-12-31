@@ -4,10 +4,11 @@
  * go with it. No DOM, no React (strokeRunBars only draws on the canvas context it is handed).
  */
 import { linkKey } from '../graph/contributors'
-import type { MetroLayout, MetroOptions, MetroStationKind } from '../graph/metro'
+import type { MetroBounds, MetroLayout, MetroOptions, MetroStationKind } from '../graph/metro'
 import type { ThemeDerived } from '../theme/themes'
 import type { ViewMode } from '../types'
 import type { FitBbox, FitPadding } from './graphUtils'
+import type { LanePins } from './lanePins'
 
 /** Graph units per lane (the layout's unit). Lines, stations and diagonals all scale with it. */
 export const METRO_SCALE = 28
@@ -31,6 +32,21 @@ export const METRO_MIN_LINE_PX = 1.5
  */
 export function metroOptionsFor(viewMode: ViewMode, prevLanes?: ReadonlyMap<string, number>): MetroOptions {
   return { colGap: viewMode === 'full' ? 0.65 : 1, labels: false, ...(prevLanes ? { prevLanes } : {}) }
+}
+
+/** Layout options with lines moved by hand, over the layout of the same graph without them. */
+export function pinnedOptionsFor(viewMode: ViewMode, base: MetroLayout, pins: LanePins): MetroOptions {
+  return { ...metroOptionsFor(viewMode), base, pins }
+}
+
+/**
+ * Options that make the layout on show again with its branch names placed, for the poster and SVG
+ * exports: the same lanes, and with pins the same everything.
+ */
+export function exportOptionsFor(viewMode: ViewMode, view: Pick<MetroView, 'layout' | 'base' | 'pins'>): MetroOptions {
+  const options =
+    view.base && view.pins && view.pins.size > 0 ? pinnedOptionsFor(viewMode, view.base, view.pins) : metroOptionsFor(viewMode, view.layout?.laneHints)
+  return { ...options, labels: true }
 }
 
 /**
@@ -195,6 +211,11 @@ export interface MetroStubLine {
 export interface MetroView {
   /** the layout this view was built from (the SVG and poster exports draw it again, with labels) */
   layout?: MetroLayout
+  /** the layout before the lines moved by hand, and those (none: it is `layout`); see useMetroView */
+  base?: MetroLayout
+  pins?: LanePins
+  /** the point of the layout (lane units) at the origin: lane l is drawn at (l - origin.y) * METRO_SCALE */
+  origin: { x: number; y: number }
   /** node id -> pinned position in graph units */
   targets: Map<string, { x: number; y: number }>
   stations: Map<string, MetroStationKind>
@@ -229,9 +250,15 @@ export function routeLayer(route: { muted: boolean; dashed: boolean; kind: strin
 /**
  * Scale the layout to graph units and centre it on the origin. `nodes` is the node list the canvas
  * and the label placer index (graph.nodes); route pieces refer to their end nodes by that index.
+ * `centreOn` centres it on another layout's bounds, so moving a line does not shift the others.
  */
-export function buildMetroView(layout: MetroLayout, nodes: ReadonlyArray<{ id: string }> = [], scale: number = METRO_SCALE): MetroView {
-  const b = layout.bounds
+export function buildMetroView(
+  layout: MetroLayout,
+  nodes: ReadonlyArray<{ id: string }> = [],
+  scale: number = METRO_SCALE,
+  centreOn: MetroBounds = layout.bounds,
+): MetroView {
+  const b = centreOn
   const cx = (b.minX + b.maxX) / 2
   const cy = (b.minY + b.maxY) / 2
   const X = (x: number) => (x - cx) * scale
@@ -371,6 +398,7 @@ export function buildMetroView(layout: MetroLayout, nodes: ReadonlyArray<{ id: s
     bleach: layout.bleach ?? null,
     polyps: layout.polyps ?? null,
     layout,
+    origin: { x: cx, y: cy },
   }
 }
 

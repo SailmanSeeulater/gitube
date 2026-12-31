@@ -49,8 +49,10 @@ import {
   metroRunMarker,
   metroStationRadius,
   strokeRunBars,
+  METRO_SCALE,
   type MetroView,
 } from './metroView'
+import { laneRange, type MetroLine } from './lanePins'
 
 /** Node object as react-force-graph sees it (GraphNode plus runtime x/y and a loose index signature). */
 export type RepoGraphNode = NodeObject<GraphNode>
@@ -97,6 +99,20 @@ export interface RepoGraphProps {
    * placer never sees it, so marks arriving or changing never move a label. null for none.
    */
   prMarks?: ReadonlyMap<string, PrMark> | null
+  /** Metro map only: dragging a station up or down moves its line to another lane. null: lines stay put. */
+  laneDrag?: LaneDrag | null
+}
+
+export interface LaneDrag {
+  /** the line a station is on, or null when it cannot be moved */
+  lineAt: (nodeId: string) => MetroLine | null
+  canMove: (line: string, lane: number) => boolean
+  move: (line: string, lane: number) => void
+}
+
+/** A line being dragged: where it would land, drawn dashed. */
+interface DraggedLine extends MetroLine {
+  to: number
 }
 
 export interface RepoGraphTimelapse {
@@ -154,6 +170,8 @@ const FOLLOW_MS = 600
 const EARLY_FIT_TICKS = 20
 const EARLY_FIT_SPEED = 1
 const TWO_PI = Math.PI * 2
+/** a press on a station becomes a lane drag once it has moved this many px up or down */
+const LANE_DRAG_START_PX = 5
 // metro mode (its colours and line alphas come from the theme: stationRing, metro*Alpha, derived);
 // the run marker bars' sizes live with strokeRunBars in metroView.ts
 
@@ -310,6 +328,7 @@ export default function RepoGraph({
   timelapse = null,
   spikes = null,
   prMarks = null,
+  laneDrag = null,
 }: RepoGraphProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const fgRef = useRef<RepoGraphMethods | undefined>(undefined)
@@ -338,6 +357,14 @@ export default function RepoGraph({
   /** true while nodes tween between layouts: links are drawn straight, and every frame is redrawn */
   const tweenRef = useRef(false)
   const [tweening, setTweening] = useState(false)
+  /**
+   * While only a line moved by hand tweens: the nodes that hold still, whose routes are drawn as
+   * ever. null while the whole layout changes.
+   */
+  const stillRef = useRef<ReadonlySet<string> | null>(null)
+  /** the layout under the pins last drawn: the same one again means only the pins changed */
+  const lastBaseRef = useRef<{ base: MetroView['base']; index: RepoGraphIndex } | null>(null)
+  const draggedRef = useRef<DraggedLine | null>(null)
   /**
    * The index whose freshIds are used up: by its first metro tween, or at once when it was built in
    * organic mode (the physics places its new nodes, so a later switch to metro tweens them all).
@@ -908,12 +935,16 @@ export default function RepoGraph({
       ctx.save()
       ctx.lineJoin = 'round'
       ctx.lineCap = 'round'
+      const still = tweenRef.current ? stillRef.current : null
+      /** its route waits for the tween: one of its ends is on the move */
+      const onTheMove = (source: string, target: string) => still !== null && !(still.has(source) && still.has(target))
       if (tweenRef.current) {
         ctx.lineWidth = width * 0.7
         for (const link of index.graphData.links) {
           const s = typeof link.source === 'object' ? link.source : index.nodeById.get(String(link.source))
           const t = typeof link.target === 'object' ? link.target : index.nodeById.get(String(link.target))
           if (!s || !t || s.x === undefined || s.y === undefined || t.x === undefined || t.y === undefined) continue
+          if (still !== null && !onTheMove(String(s.id), String(t.id))) continue
           const f = linkShown(String(s.id), String(t.id))
           if (f <= 0) continue
           const dim = isLinkDimmed(String(s.id), String(t.id), hovered, reachSet, litLinks)
@@ -924,15 +955,17 @@ export default function RepoGraph({
           ctx.lineTo(t.x + (s.x - t.x) * f, t.y + (s.y - t.y) * f)
           ctx.stroke()
         }
-        ctx.restore()
-        return
+        if (still === null) {
+          ctx.restore()
+          return
+        }
       }
       // truncated history: a dashed lead-in before each root
       ctx.setLineDash([4, 4])
       ctx.lineWidth = Math.max(1.2, px)
       for (const stub of metro.stubs) {
         const drawnShare = nodeRevealed(stub.nodeId)
-        if (drawnShare <= 0) continue
+        if (drawnShare <= 0 || onTheMove(stub.nodeId, stub.nodeId)) continue
         const dim = (hovered !== null && hovered !== stub.nodeId) || (reachSet !== null && !reachSet.has(stub.nodeId))
         ctx.globalAlpha = (dim ? th.metroDimAlpha : th.metroStubAlpha) * drawnShare
         ctx.strokeStyle = palette[stub.colorBranch] ?? th.fallback
@@ -946,7 +979,7 @@ export default function RepoGraph({
       for (const r of metro.routes) {
         // the time-lapse draws each route from its parent end (pts run parent to child)
         const f = linkShown(r.source, r.target)
-        if (f <= 0) continue
+        if (f <= 0 || onTheMove(r.source, r.target)) continue
         const dim = isLinkDimmed(r.source, r.target, hovered, reachSet, litLinks)
         ctx.globalAlpha = dim ? th.metroDimAlpha : r.muted ? th.metroMutedAlpha : th.metroLineAlpha
         ctx.strokeStyle = bleached(palette[r.colorBranch] ?? th.fallback, r.bleach)
@@ -971,7 +1004,7 @@ export default function RepoGraph({
       if (metro.badges.length > 0) {
         for (const b of metro.badges) {
           // run markers wait for their route to finish drawing
-          if (linkShown(b.source, b.target) < 1) continue
+          if (linkShown(b.source, b.target) < 1 || onTheMove(b.source, b.target)) continue
           ctx.globalAlpha = isLinkDimmed(b.source, b.target, hovered, reachSet, litLinks) ? th.metroDimAlpha : 1
           strokeRunBars(ctx, b, px, width * b.weight, th)
         }
@@ -983,7 +1016,7 @@ export default function RepoGraph({
           ctx.lineJoin = 'round'
           const halfH = (fontPx / 2 + 1) * px
           for (const b of metro.badges) {
-            if (b.textY === null || metroRunMarker(b, globalScale) !== 'badge' || linkShown(b.source, b.target) < 1) continue
+            if (b.textY === null || metroRunMarker(b, globalScale) !== 'badge' || linkShown(b.source, b.target) < 1 || onTheMove(b.source, b.target)) continue
             ctx.globalAlpha = isLinkDimmed(b.source, b.target, hovered, reachSet, litLinks) ? th.dimAlpha : 1
             ctx.strokeStyle = th.derived.textHalo
             ctx.lineWidth = 2.5 * px
@@ -1009,7 +1042,7 @@ export default function RepoGraph({
         const placed: number[] = []
         for (const rel of releases) {
           const at = metro.targets.get(rel.id)
-          if (!at || nodeRevealed(rel.id) < 1) continue
+          if (!at || nodeRevealed(rel.id) < 1 || onTheMove(rel.id, rel.id)) continue
           const w = ctx.measureText(rel.text).width + 2 * pad
           const r = metroStationRadius(metro.stations.get(rel.id), index.nodeById.get(rel.id)?.isTip ?? false)
           const gap = Math.max(r, RELEASE_STATION_HALF_H) + RELEASE_GAP_PX * px
@@ -1052,6 +1085,21 @@ export default function RepoGraph({
           ctx.fillStyle = th.text
           ctx.fillText(rel.text, x0 + w / 2, top + h / 2 + 0.5 * px)
         }
+      }
+      // a line being dragged: where it would go, dashed in its colour
+      const dragged = draggedRef.current
+      const run = dragged && metro.layout?.segments.find((seg) => seg.kind === 'branch' && seg.branch === dragged.branch)
+      if (dragged && run) {
+        const y = (dragged.to - metro.origin.y) * METRO_SCALE
+        ctx.globalAlpha = 1
+        ctx.strokeStyle = palette[dragged.branch] ?? th.fallback
+        ctx.lineWidth = width
+        ctx.setLineDash([Math.max(6, 6 * px), Math.max(6, 6 * px)])
+        ctx.beginPath()
+        ctx.moveTo((run.x0 - metro.origin.x) * METRO_SCALE, y)
+        ctx.lineTo((run.x1 - metro.origin.x) * METRO_SCALE, y)
+        ctx.stroke()
+        ctx.setLineDash(NO_DASH)
       }
       ctx.restore()
     },
@@ -1145,6 +1193,93 @@ export default function RepoGraph({
     [setDragNode],
   )
 
+  // ---- metro mode: drag a station up or down to move its line to another lane ----
+  // force-graph's own node drag stays off: a press anywhere else must still pan, and a station only
+  // ever moves with its line. The press is caught before the canvas sees it, so it does not pan; a
+  // press that never moves is still a click. Mouse only: a touch pans, and has the lane bar.
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el || !laneDrag) return
+    let stop: (() => void) | null = null
+    const onDown = (down: MouseEvent) => {
+      const view = metroRef.current
+      const fg = fgRef.current
+      const canvas = el.querySelector('canvas')
+      if (down.button !== 0 || down.ctrlKey || down.target !== canvas || !view?.layout || !fg || tweenRef.current || stop) return
+      // the station under the pointer now (a quick press can come before force-graph notes the hover)
+      const { left, top } = el.getBoundingClientRect()
+      const at = fg.screen2GraphCoords(down.clientX - left, down.clientY - top)
+      const px = 1 / fg.zoom()
+      let id: string | null = null
+      let nearest = Infinity
+      for (const node of index.graphData.nodes) {
+        const p = view.targets.get(node.id)
+        if (!p) continue
+        const d = Math.hypot(p.x - at.x, p.y - at.y)
+        if (d < nearest && d <= metroStationRadius(view.stations.get(node.id), node.isTip, px) + 3.25 * px) {
+          nearest = d
+          id = node.id
+        }
+      }
+      const line = id === null ? null : laneDrag.lineAt(id)
+      if (!line) return
+      const [lo, hi] = laneRange(view.layout, line.branch)
+      down.stopPropagation()
+      const laneUnder = (event: MouseEvent) => {
+        const y = fg.screen2GraphCoords(0, event.clientY - top).y / METRO_SCALE + view.origin.y
+        return Math.min(hi, Math.max(lo, Math.round(y)))
+      }
+      const show = (to: number) => {
+        if (draggedRef.current?.to === to) return
+        draggedRef.current = { ...line, to }
+        bumpHover()
+      }
+      const onMove = (event: MouseEvent) => {
+        if (!draggedRef.current && Math.abs(event.clientY - down.clientY) < LANE_DRAG_START_PX) return
+        if (canvas) canvas.style.cursor = 'ns-resize'
+        const lane = laneUnder(event)
+        // over a lane it cannot take, it stays at the last one it could
+        if (lane === line.lane || laneDrag.canMove(line.branch, lane)) show(lane)
+        else if (!draggedRef.current) show(line.lane)
+      }
+      const onUp = () => {
+        const dragged = draggedRef.current
+        stop?.()
+        if (dragged && dragged.to !== line.lane) laneDrag.move(line.branch, dragged.to)
+      }
+      const onKey = (event: KeyboardEvent) => {
+        if (event.key !== 'Escape' || !draggedRef.current) return
+        event.stopPropagation()
+        stop?.()
+      }
+      const noSelect = (event: Event) => event.preventDefault()
+      stop = () => {
+        window.removeEventListener('mousemove', onMove)
+        window.removeEventListener('mouseup', onUp)
+        window.removeEventListener('keydown', onKey, true)
+        window.removeEventListener('selectstart', noSelect)
+        window.removeEventListener('blur', cancel)
+        if (canvas) canvas.style.cursor = ''
+        stop = null
+        if (draggedRef.current) {
+          draggedRef.current = null
+          bumpHover()
+        }
+      }
+      const cancel = () => stop?.()
+      window.addEventListener('mousemove', onMove)
+      window.addEventListener('mouseup', onUp)
+      window.addEventListener('keydown', onKey, true)
+      window.addEventListener('selectstart', noSelect)
+      window.addEventListener('blur', cancel)
+    }
+    el.addEventListener('mousedown', onDown, true)
+    return () => {
+      el.removeEventListener('mousedown', onDown, true)
+      stop?.()
+    }
+  }, [laneDrag, bumpHover, index])
+
   /**
    * Fit the layout into view once per graph. Hand-rolled instead of zoomToFit so the zoom is
    * capped (a four-node repo should not become four giant discs); see fitTransform. Labels of a
@@ -1200,16 +1335,36 @@ export default function RepoGraph({
       if (Math.abs(sx[i] - tx[i]) > 0.01 || Math.abs(sy[i] - ty[i]) > 0.01) moving = true
     }
 
+    // only lines moved by hand changed: the camera and every other line hold still
+    const last = lastBaseRef.current
+    const laneMove = metro.base !== undefined && last !== null && last.base === metro.base && last.index === index && fittedRef.current
+    lastBaseRef.current = { base: metro.base, index }
+    if (laneMove) {
+      const still = new Set<string>()
+      for (let i = 0; i < n; i++) if (sx[i] === tx[i] && sy[i] === ty[i]) still.add(nodes[i].id)
+      stillRef.current = still
+    } else stillRef.current = null
+
     // camera: fit the straight map now, so it and the nodes arrive together
     const { width, height } = sizeRef.current
-    if (fg && width > 0 && height > 0 && metro.targets.size > 0) {
+    if (laneMove) {
+      // unless the selected branch's tip has left the view
+      const selected = useAppStore.getState().selectedBranch
+      const tip = selected === null ? undefined : nodes.find((node) => node.tips.includes(selected))
+      const at = tip && metro.targets.get(tip.id)
+      if (fg && at && moving) {
+        const centre = fg.centerAt()
+        const t = metroRevealTransform([at], [], { k: fg.zoom(), cx: centre.x, cy: centre.y }, sizeRef.current, FIT_PAD, METRO_MIN_ZOOM)
+        if (t) fg.centerAt(t.cx, t.cy, FIT_MS)
+      }
+    } else if (fg && width > 0 && height > 0 && metro.targets.size > 0) {
       // a coral is framed whole; a metro map keeps its lanes readable and shows its newest end
       const { k, cx, cy } = metroFitTransform(metro.bbox, { width, height }, FIT_PAD, FIT_MAX_ZOOM, metro.wholeFit ? 0 : METRO_MIN_ZOOM)
       fg.centerAt(cx, cy, FIT_MS)
       fg.zoom(k, FIT_MS)
     }
     fittedRef.current = true
-    fitStarted(Math.max(FIT_MS, moving ? METRO_TWEEN_MS : 0))
+    if (!laneMove) fitStarted(Math.max(FIT_MS, moving ? METRO_TWEEN_MS : 0))
 
     const duration = moving ? METRO_TWEEN_MS : 0
     const t0 = performance.now()

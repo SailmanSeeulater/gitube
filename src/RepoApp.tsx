@@ -31,7 +31,11 @@ import NodeInspector, { type InspectorPulls } from './components/NodeInspector'
 import { staleBranchNames } from './components/graphUtils'
 import { ChunkPlaceholder, LazySlot, lazyPart, reloadPage } from './components/LazyPart'
 import { useMetroView, type MetroLayoutFn } from './components/useMetroView'
-import { metroOptionsFor } from './components/metroView'
+import { exportOptionsFor } from './components/metroView'
+import { NO_PINS } from './components/lanePins'
+import { useLaneMoves } from './components/useLaneMoves'
+import LaneBar from './components/LaneBar'
+import { pinKey, pinsOf, useLanePins } from './store/useLanePins'
 
 /** Side panel width (300px) plus its 12px edge gap and a 12px breathing gap. */
 const PANEL_INSET = 324
@@ -298,8 +302,11 @@ export default function RepoApp({ onUser, initial }: RepoAppProps) {
     setChunkFailed(true)
   }, [metroWanted, layoutMode, engineStatus])
 
-  // metro or coral: that engine's layout of exactly this graph (null in organic)
-  const metro = useMetroView(graph, data ?? null, viewMode, metroLayout)
+  // metro or coral: that engine's layout of exactly this graph (null in organic), with any lines the
+  // visitor moved by hand (metro only, for this visit only: see store/useLanePins)
+  const lanesRepo = data ? pinKey(data.owner, data.repo) : null
+  const lanePins = useLanePins((s) => pinsOf(s, lanesRepo).pins)
+  const metro = useMetroView(graph, data ?? null, viewMode, metroLayout, layoutMode === 'metro' ? lanePins : NO_PINS)
 
   // Branch colours in the active theme. Kept out of the graph memo so a theme switch is a repaint:
   // the graph, its layout and the labels stay put. Covers every branch, hidden ones included.
@@ -307,6 +314,19 @@ export default function RepoApp({ onUser, initial }: RepoAppProps) {
     () => (data ? assignPalette(data.branches.map((branch) => branch.name), data.defaultBranch, theme) : {}),
     [data, theme],
   )
+
+  const lanes = useLaneMoves({
+    repo: lanesRepo,
+    enabled: layoutMode === 'metro' && showGraph && !timelapseOpen && vsRef === null,
+    graph,
+    data: data ?? null,
+    viewMode,
+    metro,
+    metroLayout,
+    selectedBranch,
+    palette,
+    fallback: theme.fallback,
+  })
 
   const nodeById = useMemo(() => {
     if (!graph) return null
@@ -464,7 +484,7 @@ export default function RepoApp({ onUser, initial }: RepoAppProps) {
   /**
    * The map on show (metro or coral) as a poster PNG or an SVG. The layout is made again with its
    * branch names placed (the canvas places its own, on screen) and its own lanes as hints, so the
-   * lines keep the lanes they have on screen.
+   * lines keep the lanes they have on screen, those moved by hand included.
    */
   const exportMap = useCallback(
     async (kind: 'poster' | 'svg') => {
@@ -473,7 +493,7 @@ export default function RepoApp({ onUser, initial }: RepoAppProps) {
       const kit = await loadExporters()
       if (!kit) return
       try {
-        const layout = metroLayout(graph, data, { ...metroOptionsFor(viewMode, shown.laneHints), labels: true })
+        const layout = metroLayout(graph, data, exportOptionsFor(viewMode, metro))
         const now = new Date()
         const input = { layout, nodes: graph.nodes, palette, theme, data, now, layoutName: drawnLayout, viewMode }
         if (kind === 'svg') {
@@ -636,7 +656,13 @@ export default function RepoApp({ onUser, initial }: RepoAppProps) {
             timelapse={graphTimelapse}
             spikes={cleanup?.spikes ?? null}
             prMarks={timelapseOpen ? null : marks}
+            laneDrag={lanes.drag}
           />
+        )}
+        {lanes.bar && (
+          <div className="absolute left-4 top-[72px] z-10 max-w-[calc(100%-4.5rem)]">
+            <LaneBar {...lanes.bar} />
+          </div>
         )}
       </div>
 
