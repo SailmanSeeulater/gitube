@@ -709,3 +709,115 @@ describe('performance', () => {
     }
   })
 })
+
+// ---------- lines moved by hand ----------
+
+describe('pins', () => {
+  const linesOf = (L: MetroLayout) => L.segments.filter((s) => s.kind === 'branch' && s.branch !== null && s.lane !== 0)
+  const pinned = (graph: Graph, data: RepoData, base: MetroLayout, pins: Array<[string, number]>, opts: MetroOptions = {}) =>
+    metroLayout(graph, data, { ...opts, base, pins: new Map(pins) })
+
+  it('no pins, or pins without a base, change nothing', () => {
+    const data = stress(3, 300, 80)
+    const { graph, L } = layout(data, 'skeleton')
+    expect(serialise(metroLayout(graph, data, { base: L, pins: new Map() }))).toBe(serialise(L))
+    expect(serialise(metroLayout(graph, data, { pins: new Map([[linesOf(L)[0].branch as string, 9]]) }))).toBe(serialise(L))
+  })
+
+  it('pinning lines to the lanes they have changes nothing, in either view', () => {
+    for (const mode of ['skeleton', 'full'] as const) {
+      const data = stress(5, 300, 80)
+      const { graph, L } = layout(data, mode)
+      const lines = linesOf(L)
+      for (const s of lines) expect(serialise(pinned(graph, data, L, [[s.branch as string, s.lane]])), s.branch as string).toBe(serialise(L))
+      expect(serialise(pinned(graph, data, L, lines.map((s) => [s.branch as string, s.lane])))).toBe(serialise(L))
+    }
+  })
+
+  for (const mode of ['skeleton', 'full'] as const) {
+    it(`a moved line lands on its lane, on a sound map, and only lines in its way give way (${mode})`, () => {
+      for (const seed of [1, 7]) {
+        const data = stress(seed, 200, 50)
+        const { graph, L } = layout(data, mode)
+        linesOf(L).forEach((s, i) => {
+          if (i % 4 !== 0) return
+          for (const lane of [s.lane + 1, s.lane - 2, -s.lane]) {
+            if (lane === 0) continue
+            const M = pinned(graph, data, L, [[s.branch as string, lane]])
+            expectValid(graph, M)
+            expect(M.lanes.get(s.branch as string)).toBe(lane)
+            for (const t of L.segments) {
+              if (t.kind === 'bridge' || t.lane === lane || t.branch === s.branch) continue
+              // off the new lane: it stays, unless it runs on from the moved line
+              const same = M.segments.find((u) => u.kind === t.kind && u.branch === t.branch && u.nodes[0] === t.nodes[0] && u.nodes.length > 0)
+              if (same && t.lane !== s.lane) expect(same.lane, `${t.branch} while moving ${s.branch}`).toBe(t.lane)
+            }
+          }
+        })
+      }
+    })
+  }
+
+  it('history still reads left to right, and stations before the moved line keep their place', () => {
+    const data = stress(2, 200, 60)
+    const { graph, L } = layout(data, 'skeleton')
+    for (const s of linesOf(L).slice(0, 12)) {
+      const M = pinned(graph, data, L, [[s.branch as string, s.lane + 2]])
+      for (const [id, p] of L.positions) {
+        const q = pos(M, id)
+        expect(q.x).toBeGreaterThanOrEqual(p.x - EPS)
+        if (p.x < s.x0 - EPS && !s.nodes.includes(id)) expect(q.x, id).toBeCloseTo(p.x, 6)
+      }
+      for (const r of M.routes) expect(pos(M, r.source).x).toBeGreaterThan(pos(M, r.target).x)
+    }
+  })
+
+  it('a line in the way swaps to the nearest free lane; the later pin wins a clash', () => {
+    const data = makeRepo({
+      commits: [['a'], ['x1', 'a'], ['y1', 'a'], ['b', 'a'], ['c', 'b'], ['x2', 'x1'], ['y2', 'y1'], ['d', 'c']],
+      branches: [
+        { name: 'main', tip: 'd', isDefault: true },
+        { name: 'x', tip: 'x2' },
+        { name: 'y', tip: 'y2' },
+      ],
+    })
+    const { graph, L } = layout(data, 'skeleton')
+    const [x, y] = [L.lanes.get('x') as number, L.lanes.get('y') as number]
+    expect(x).not.toBe(y)
+    const M = pinned(graph, data, L, [['x', y]])
+    expect(M.lanes.get('x')).toBe(y)
+    expect(M.lanes.get('y')).not.toBe(y)
+    expect(pinned(graph, data, L, [['y', 3], ['x', 3]]).lanes.get('x')).toBe(3)
+    expect(pinned(graph, data, L, [['x', 3], ['y', 3]]).lanes.get('y')).toBe(3)
+  })
+
+  it("a branch that runs on from another's tip goes along with it, and can be moved off and back", () => {
+    const data = makeRepo({
+      commits: [['a'], ['x1', 'a'], ['b', 'a'], ['x2', 'x1'], ['y1', 'x2'], ['y2', 'y1'], ['c', 'b']],
+      branches: [
+        { name: 'main', tip: 'c', isDefault: true },
+        { name: 'x', tip: 'x2' },
+        { name: 'y', tip: 'y2' },
+      ],
+    })
+    const { graph, L } = layout(data, 'skeleton')
+    const at = L.lanes.get('x') as number
+    expect(L.lanes.get('y')).toBe(at)
+    const both = pinned(graph, data, L, [['x', at + 1]])
+    expect([both.lanes.get('x'), both.lanes.get('y')]).toEqual([at + 1, at + 1])
+    const off = pinned(graph, data, L, [['y', at + 1]])
+    expect([off.lanes.get('x'), off.lanes.get('y')]).toEqual([at, at + 1])
+    expect(serialise(pinned(graph, data, L, [['y', at]]))).toBe(serialise(L))
+  })
+
+  it('ignores pins on the main line, on lane 0, on branches not shown, and with the default branch hidden', () => {
+    const data = stress(4, 200, 40)
+    const { graph, L } = layout(data, 'skeleton')
+    const some = linesOf(L)[0].branch as string
+    for (const pin of [['main', 2], [some, 0], [some, 1.5], ['no-such-branch', 1]] as Array<[string, number]>)
+      expect(serialise(pinned(graph, data, L, [pin])), String(pin)).toBe(serialise(L))
+    const hidden = layout(data, 'skeleton', {}, ['main'])
+    const spine = hidden.L.segments.find((s) => s.lane === 0)?.branch as string
+    expect(serialise(pinned(hidden.graph, data, hidden.L, [[spine, 2]]))).toBe(serialise(hidden.L))
+  })
+})

@@ -29,6 +29,8 @@
  *      least weighted distance to the lanes they link to; a branch forked off another branch's tip
  *      continues on its lane. A refinement pass then re-seats chains placed before their partners.
  *      opts.prevLanes seats every line on its previous lane first when that lane is still free.
+ *      opts.pins (lines moved by hand, over the layout without them) seats those first; a line in
+ *      the way goes to the nearest free lane, and every other line keeps its lane and its x.
  *      A cross link rides one end's line when that stretch is quiet, else a half-lane rail, else a
  *      lane of its own.
  *   5. Columns and X. The walk is replayed: a station shares the current column unless a parent
@@ -102,6 +104,18 @@ export interface MetroOptions {
    * line may leave an empty lane behind.
    */
   prevLanes?: ReadonlyMap<string, number>
+  /**
+   * Lines moved by hand: visible branch -> lane (not 0, the trunk's), the latest move last. Needs
+   * `base`. A pin on the trunk or on a branch without a line of its own is ignored; where two pins
+   * want one lane at the same time, the later one gets it.
+   */
+  pins?: ReadonlyMap<string, number>
+  /**
+   * The layout of this same graph, with the same colGap, before any pin. With `pins`, everything
+   * the pins do not touch stays as it is there: lanes (instead of prevLanes), cross link tracks,
+   * and x, which only grows where a moved line has no room. Ignored without pins.
+   */
+  base?: Pick<MetroLayout, 'laneHints' | 'positions' | 'routes'>
   /**
    * How much closer (weighted lane distance to the lines it links to) another lane must be before
    * the refinement pass moves a line off its previous lane (a fork off the trunk weighs 4 per
@@ -409,9 +423,10 @@ class Tracks {
     const l = this.m.get(key)
     return l && l.length > 0 ? l[l.length - 1].owner : -1
   }
-  trimLast(key: number, e: number): void {
-    const l = this.m.get(key)
-    if (l && l.length > 0) l[l.length - 1].e = e
+  /** Ends an owner's interval on the track at e. */
+  trim(key: number, owner: number, e: number): void {
+    const it = this.m.get(key)?.find((k) => k.owner === owner)
+    if (it) it.e = e
   }
   remove(key: number, owner: number): void {
     const l = this.m.get(key)
@@ -477,7 +492,9 @@ export function metroLayout(graph: Graph, data: RepoData, opts: MetroOptions = {
   const fanSpan = 0.5 * colGap
   const reuseGap = Math.max(0, Math.round(opts.reuseGapColumns ?? 0))
   const useRails = opts.rails ?? true
-  const prevLanes = opts.prevLanes
+  const held = opts.pins !== undefined && opts.pins.size > 0 ? opts.base : undefined
+  const pins = held ? opts.pins : undefined
+  const prevLanes = held ? held.laneHints : opts.prevLanes
   const hintSlack = opts.laneHintSlack ?? 8
   const maxLabelChars = Math.max(4, Math.round(opts.maxLabelChars ?? 30))
   const minLabelChars = Math.max(3, Math.min(maxLabelChars, Math.round(opts.minLabelChars ?? 10)))
@@ -921,11 +938,12 @@ export function metroLayout(graph: Graph, data: RepoData, opts: MetroOptions = {
       newestOf(base) !== ch.baseNode ||
       base.stretched ||
       base.continued ||
-      tracks.lastOwner(2 * base.lane) !== ch.base ||
+      // pins are seated first, so with them a later line may be on the lane already
+      (!pins && tracks.lastOwner(2 * base.lane) !== ch.base) ||
       !tracks.free(2 * base.lane, base.end + base.reserveGap, reserveEnd)
     )
       return false
-    tracks.trimLast(2 * base.lane, ch.start)
+    tracks.trim(2 * base.lane, ch.base, ch.start)
     base.continued = true
     base.reserveGap = 0
     ch.continues = true
@@ -934,22 +952,76 @@ export function metroLayout(graph: Graph, data: RepoData, opts: MetroOptions = {
     placed[id] = 1
     return true
   }
+  /** Lines seated by a pin. */
+  const pinned: number[] = []
+  /**
+   * Seats a line on a lane if it is free for as long as the line runs. A pinned line may already sit
+   * there as this line's continuation (forked off its newest station): then the lane passes from
+   * one to the other, as tryContinue would have it.
+   */
+  const seat = (id: number, lane: number): boolean => {
+    const ch = chains[id]
+    if (!tracks.free(2 * lane, ch.start, ch.end + ch.reserveGap)) {
+      const next = pinned.find((k) => {
+        const it = chains[k]
+        return it.lane === lane && it.base === id && it.baseNode === newestOf(ch) && it.start === ch.end && !it.continues
+      })
+      if (next === undefined || ch.stretched || ch.continued || !tracks.free(2 * lane, ch.start, ch.end)) return false
+      chains[next].continues = true
+      ch.continued = true
+      ch.reserveGap = 0
+    }
+    ch.lane = lane
+    occupy(lane, ch.start, ch.end + ch.reserveGap, id)
+    placed[id] = 1
+    return true
+  }
   if (trunk >= 0) {
     placed[trunk] = 1
     chains[trunk].lane = 0
     tracks.add(0, Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY, trunk)
   }
+  // Lines moved by hand come before everything else, the latest move first.
+  if (pins) {
+    const chainOfBranch = new Map<string, number>()
+    chains.forEach((ch, id) => {
+      if (ch.kind === 'branch' && ch.branch !== null && id !== trunk) chainOfBranch.set(ch.branch, id)
+    })
+    for (const [name, lane] of [...pins].reverse()) {
+      const id = chainOfBranch.get(name)
+      if (id === undefined || !Number.isInteger(lane) || lane === 0) continue
+      if (seat(id, lane)) pinned.push(id)
+    }
+  }
+  /** Did this line run on along its base's lane before the pins? Only then does it follow the base. */
+  const followed = (id: number): boolean => {
+    const ch = chains[id]
+    return !pins || (ch.base >= 0 && prevLanes?.get(ch.key) === prevLanes?.get(chains[ch.base].key))
+  }
   // With hints, every line whose previous lane is still free takes it first, so one line that has
   // to move cannot push the next one off its lane, and that one the next, and so on.
   if (prevLanes) {
     for (const id of chainOrder) {
-      if (id === trunk || tryContinue(id)) continue
+      if (id === trunk || placed[id] || (followed(id) && tryContinue(id))) continue
       const ch = chains[id]
       const hint = hintFor(ch.key)
-      if (hint === undefined || !tracks.free(2 * hint, ch.start, ch.end + ch.reserveGap)) continue
-      ch.lane = hint
-      occupy(hint, ch.start, ch.end + ch.reserveGap, id)
-      placed[id] = 1
+      if (hint !== undefined) seat(id, hint)
+    }
+  }
+  // Only lines a pin pushed off their lane are left (and any the base layout did not have): the
+  // nearest free lane to the one they had, then the nearest to the trunk.
+  if (pins) {
+    for (const id of chainOrder) {
+      const hint = placed[id] ? undefined : hintFor(chains[id].key)
+      if (hint === undefined) continue
+      const ch = chains[id]
+      let best = 0
+      for (let cand = minLane - 1; cand <= maxLane + 1; cand += 1) {
+        if (cand === 0 || !tracks.free(2 * cand, ch.start, ch.end + ch.reserveGap)) continue
+        const d = Math.abs(cand - hint) - Math.abs(best - hint)
+        if (best === 0 || d < 0 || (d === 0 && Math.abs(cand) < Math.abs(best))) best = cand
+      }
+      seat(id, best)
     }
   }
   for (const id of chainOrder) {
@@ -964,7 +1036,8 @@ export function metroLayout(graph: Graph, data: RepoData, opts: MetroOptions = {
 
   // ---- 4c. refinement: a chain placed before the lines it links to (a merged root, say) may sit
   // far from them. Re-seat each chain on the free lane with the least symmetric weighted distance
-  // to every line it links to; only strict improvements move, so the rounds converge.
+  // to every line it links to; only strict improvements move, so the rounds converge. Not with
+  // pins: a line pinned far from its partners must not pull them after it.
   {
     const sym: Array<Map<number, number>> = chains.map(() => new Map<number, number>())
     for (let a = 0; a < chains.length; a += 1)
@@ -972,7 +1045,7 @@ export function metroLayout(graph: Graph, data: RepoData, opts: MetroOptions = {
         sym[a].set(b, (sym[a].get(b) ?? 0) + w)
         sym[b].set(a, (sym[b].get(a) ?? 0) + w)
       }
-    for (let round = 0; round < 3; round += 1) {
+    for (let round = 0; round < (pins ? 0 : 3); round += 1) {
       let moved = false
       for (const id of chainOrder) {
         if (id === trunk || chains[id].continued || chains[id].continues) continue
@@ -1067,7 +1140,33 @@ export function metroLayout(graph: Graph, data: RepoData, opts: MetroOptions = {
   }
   crossLinks.sort((a, b) => topoPos[slP[a]] - topoPos[slP[b]] || topoPos[slC[a]] - topoPos[slC[b]] || a - b)
   const users: LaneUser[] = []
+  const takeLane = (s: number, lane: number, start: number, end: number): void => {
+    occupy(lane, start, end + 1 + reuseGap, chains.length + s)
+    slTrack[s] = lane
+    users.push({ lane, start, startNode: slP[s], startShift: 0, endNode: slC[s], reserveGap: 1 + reuseGap, order: chains.length + s })
+  }
+  // with pins, a cross link between two lines that stayed put keeps its track while that is free
+  const kept = new Uint8Array(SL)
+  if (held) {
+    const trackOf = new Map(held.routes.map((r) => [r.linkIndex, r.lane] as const))
+    for (const s of crossLinks) {
+      const p = slP[s]
+      const c = slC[s]
+      const track = trackOf.get(slVia[s][0])
+      if (track === undefined || held.positions.get(nodes[p].id)?.y !== laneOf(p) || held.positions.get(nodes[c].id)?.y !== laneOf(c)) continue
+      if (Number.isInteger(track)) {
+        if (track === 0 || !tracks.free(2 * track, laneCol[p], laneCol[c] + 1 + reuseGap)) continue
+        takeLane(s, track, laneCol[p], laneCol[c])
+      } else {
+        if (!tracks.free(2 * track, topoPos[p], topoPos[c])) continue
+        tracks.add(2 * track, topoPos[p], topoPos[c], chains.length + s)
+        slTrack[s] = track
+      }
+      kept[s] = 1
+    }
+  }
   for (const s of crossLinks) {
+    if (kept[s]) continue
     const a = laneOf(slP[s])
     const b = laneOf(slC[s])
     const start = laneCol[slP[s]]
@@ -1099,10 +1198,7 @@ export function metroLayout(graph: Graph, data: RepoData, opts: MetroOptions = {
       }
     }
     if (!done) {
-      const lane = pickLane([[a, 1], [b, 1]], start, end + 1 + reuseGap)
-      occupy(lane, start, end + 1 + reuseGap, chains.length + s)
-      slTrack[s] = lane
-      users.push({ lane, start, startNode: slP[s], startShift: 0, endNode: slC[s], reserveGap: 1 + reuseGap, order: chains.length + s })
+      takeLane(s, pickLane([[a, 1], [b, 1]], start, end + 1 + reuseGap), start, end)
     }
   }
 
@@ -1191,24 +1287,25 @@ export function metroLayout(graph: Graph, data: RepoData, opts: MetroOptions = {
   /** Planned x length of a lane change: a diagonal up to maxDiag lanes, else a chamfered drop. */
   const planLen = (d: number): number => (d < EPS ? 0 : d <= maxDiag + EPS ? d : 2 * Math.min(corner, d / 2))
 
+  /** The least x length a lane change can do with: the chamfered drop. */
+  const dropLen = (d: number): number => (d < EPS ? 0 : 2 * Math.min(corner, d / 2))
+
   // ---- 5c. X positions
-  const needsAt: Array<Array<[number, number]>> = Array.from({ length: columns }, () => [])
-  for (let s = 0; s < SL; s += 1) {
+  /** Room a link needs from its parent to its child, its lane changes taking len(lanes) each. */
+  const needOf = (s: number, len: (d: number) => number): number => {
     const k = slK[s]
     const kd = slKind[s]
-    let need = runRoom(k)
-    if (kd === 'fork' && Math.abs(dyOut[s]) > EPS) {
-      need = Math.max(need, fanOut[s] + planLen(Math.abs(dyOut[s])) + carrierRoom(k))
-    } else if (kd === 'merge' && Math.abs(dyIn[s]) > EPS) {
-      need = Math.max(need, fanIn[s] + planLen(Math.abs(dyIn[s])) + carrierRoom(k))
-    } else if (kd === 'side') {
+    if (kd === 'fork' && Math.abs(dyOut[s]) > EPS) return Math.max(runRoom(k), fanOut[s] + len(Math.abs(dyOut[s])) + carrierRoom(k))
+    if (kd === 'merge' && Math.abs(dyIn[s]) > EPS) return Math.max(runRoom(k), fanIn[s] + len(Math.abs(dyIn[s])) + carrierRoom(k))
+    if (kd === 'side') {
       const mid = Math.max(carrierRoom(k), 0.5 * colGap)
-      need = Math.max(need, fanOut[s] + planLen(Math.abs(dyOut[s])) + mid + planLen(Math.abs(dyIn[s])) + fanIn[s])
-    } else if (kd === 'cross') {
-      need = Math.max(colGap, fanOut[s] + planLen(Math.abs(dyOut[s])) + planLen(Math.abs(dyIn[s])) + fanIn[s])
+      return Math.max(runRoom(k), fanOut[s] + len(Math.abs(dyOut[s])) + mid + len(Math.abs(dyIn[s])) + fanIn[s])
     }
-    needsAt[col[slC[s]]].push([col[slP[s]], need])
+    if (kd === 'cross') return Math.max(colGap, fanOut[s] + len(Math.abs(dyOut[s])) + len(Math.abs(dyIn[s])) + fanIn[s])
+    return runRoom(k)
   }
+  const needsAt: Array<Array<[number, number]>> = Array.from({ length: columns }, () => [])
+  for (let s = 0; s < SL; s += 1) needsAt[col[slC[s]]].push([col[slP[s]], needOf(s, planLen)])
   const X = new Float64Array(columns)
   for (let t = 0; t < columns; t += 1) {
     let x = t === 0 ? 0 : X[t - 1] + colGap
@@ -1224,6 +1321,19 @@ export function metroLayout(graph: Graph, data: RepoData, opts: MetroOptions = {
     px[i] = X[col[i]]
     py[i] = laneOf(i)
     hasPos[i] = 1
+  }
+  if (held) {
+    // With pins every station keeps the x it had, and moves right only where a moved line would
+    // not fit: a lane change makes do with a steep drop, a lane's next line starts clear of its
+    // previous one, and no station passes one that came before it. Slack further on takes it up.
+    let last = Number.NEGATIVE_INFINITY
+    for (const i of topo) {
+      let x = Math.max(last, held.positions.get(nodes[i].id)?.x ?? px[i])
+      for (const s of sParents[i]) x = Math.max(x, px[slP[s]] + needOf(s, dropLen))
+      for (const [e, d] of anchored.get(i) ?? []) if (e !== i && topoPos[e] < topoPos[i]) x = Math.max(x, px[e] + d * colGap)
+      px[i] = x
+      last = x
+    }
   }
   // stations per lane, sorted by x, for "does this segment run through a station" checks
   const laneStations = new Map<number, number[]>()
@@ -1372,7 +1482,9 @@ export function metroLayout(graph: Graph, data: RepoData, opts: MetroOptions = {
     } else {
       const ty = slTrack[s]
       const mid = kd === 'side' ? Math.max(carrierRoom(k), 0.5 * colGap) : 0
-      const xEndOut = C.x - fanIn[s] - planLen(Math.abs(dyIn[s])) - mid
+      // held in place by pins, there may only be room for drops
+      const len = held && C.x - P.x < needOf(s, planLen) - 1e-6 ? dropLen : planLen
+      const xEndOut = C.x - fanIn[s] - len(Math.abs(dyIn[s])) - mid
       const out = leave(P.x + fanOut[s], P.y, ty, xEndOut, p, c)
       const outEnd = out[out.length - 1].x
       const inn = arrive(C.x - fanIn[s], ty, C.y, outEnd + mid, p, c)

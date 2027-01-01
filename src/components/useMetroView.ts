@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react'
 import type { MetroLayout, MetroOptions } from '../graph/metro'
 import type { Graph, RepoData, ViewMode } from '../types'
-import { buildMetroView, mergeLaneHints, metroOptionsFor, type MetroView } from './metroView'
+import { buildMetroView, mergeLaneHints, metroOptionsFor, pinnedOptionsFor, type MetroView } from './metroView'
+import { NO_PINS, type LanePins } from './lanePins'
 
 /** graph/metro's metroLayout or graph/coral's coralLayout, which App loads on demand (lazy/parts.ts metroChunk, coralChunk). */
 export type MetroLayoutFn = (graph: Graph, data: RepoData, opts?: MetroOptions) => MetroLayout
@@ -11,11 +12,20 @@ export type MetroLayoutFn = (graph: Graph, data: RepoData, opts?: MetroOptions) 
  * mode, or the engine not loaded yet). Lanes are remembered per repo and handed back as prevLanes, so
  * hiding or showing a branch, the stale filter and the skeleton | full switch move as few other
  * lines as possible.
+ *
+ * Lines moved by hand (pins, metro only) go over that layout, and only it is remembered: undoing
+ * or resetting them brings back exactly the map there was.
  */
-export function useMetroView(graph: Graph | null, data: RepoData | null, viewMode: ViewMode, metroLayout: MetroLayoutFn | null): MetroView | null {
+export function useMetroView(
+  graph: Graph | null,
+  data: RepoData | null,
+  viewMode: ViewMode,
+  metroLayout: MetroLayoutFn | null,
+  pins: LanePins = NO_PINS,
+): MetroView | null {
   const hintsRef = useRef<{ data: RepoData | null; hints: Map<string, number> | null }>({ data: null, hints: null })
 
-  const layout = useMemo(() => {
+  const base = useMemo(() => {
     if (!metroLayout || !graph || !data) return null
     const memory = hintsRef.current
     const prev = memory.data === data ? memory.hints : null
@@ -23,11 +33,15 @@ export function useMetroView(graph: Graph | null, data: RepoData | null, viewMod
   }, [metroLayout, graph, data, viewMode])
 
   useEffect(() => {
-    if (!layout || !data) return
+    if (!base || !data) return
     const memory = hintsRef.current
-    hintsRef.current = { data, hints: mergeLaneHints(memory.data === data ? memory.hints : null, layout.laneHints) }
-  }, [layout, data])
+    hintsRef.current = { data, hints: mergeLaneHints(memory.data === data ? memory.hints : null, base.laneHints) }
+  }, [base, data])
 
   // route pieces name their end nodes by index in graph.nodes, the order RepoGraph's node arrays keep
-  return useMemo(() => (layout && graph ? buildMetroView(layout, graph.nodes) : null), [layout, graph])
+  return useMemo(() => {
+    if (!base || !graph || !data || !metroLayout) return null
+    const layout = pins.size > 0 ? metroLayout(graph, data, pinnedOptionsFor(viewMode, base, pins)) : base
+    return { ...buildMetroView(layout, graph.nodes, undefined, base.bounds), base, pins }
+  }, [base, graph, data, viewMode, metroLayout, pins])
 }
