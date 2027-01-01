@@ -3,10 +3,10 @@ import { SIGN_IN_AVAILABLE, startSignIn, useSignIn } from '../auth/signIn'
 import { recentRepos, sharedRepoStore, type RecentRepo } from '../api/repoCache'
 import { useAppStore } from '../store/useAppStore'
 import { useTheme } from '../theme/useTheme'
-import type { Theme } from '../theme/themes'
 import { useRateBudget } from '../hooks/useRateBudget'
 import { SAMPLES, type Sample } from '../samples/samples'
 import { formatClock, relativeTime } from './graphUtils'
+import HeroMap from './HeroMap'
 import { GitHubIcon, LinkIcon, StarIcon } from './icons'
 
 export interface EmptyStateProps {
@@ -54,37 +54,6 @@ const chip =
   'ui-press group flex h-9 max-w-full items-center gap-2 rounded-full border border-ui-border bg-ui-panel px-3.5 text-[13px] text-ui-text shadow-soft hover:border-ui-accent/60'
 const chipNote = 'shrink-0 text-[11px] text-ui-muted group-hover:text-ui-text-dim'
 const rowLabel = 'w-full text-[11px] font-medium uppercase tracking-[0.08em] text-ui-muted sm:w-[3.5rem] sm:shrink-0 sm:text-left'
-
-/**
- * What gitube draws, in the active theme's colours: a trunk with three branches, one merging back.
- * The lines draw themselves in once (see ui-draw in index.css); the stations follow.
- */
-function HeroMap({ theme }: { theme: Theme }) {
-  const [a, b, c] = theme.branchColors
-  const line = (delay: number) => ({ pathLength: 1, className: 'ui-draw', style: { animationDelay: `${delay}ms` } })
-  const dot = (delay: number) => ({ className: 'ui-fade', style: { animationDelay: `${delay}ms` } })
-  const interchange = (cx: number, delay: number) => (
-    <circle cx={cx} cy="60" r="5.5" fill={theme.canvas} stroke={theme.stationRing} strokeWidth="2.5" {...dot(delay)} />
-  )
-  return (
-    <svg viewBox="0 0 320 104" aria-hidden focusable="false" className="h-auto w-[min(260px,64vw)]">
-      <g fill="none" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M18 60H302" stroke={theme.accent} {...line(0)} />
-        <path d="M72 60l28-28h68l28 28" stroke={a} {...line(260)} />
-        <path d="M132 60l24 24h78" stroke={b} {...line(420)} />
-        <path d="M222 60l24-24h40" stroke={c} {...line(580)} />
-      </g>
-      {interchange(72, 500)}
-      {interchange(132, 620)}
-      {interchange(196, 700)}
-      {interchange(222, 780)}
-      <circle cx="234" cy="84" r="6" fill={b} {...dot(900)} />
-      <circle cx="286" cy="36" r="6" fill={c} {...dot(1000)} />
-      <circle cx="302" cy="60" r="7" fill={theme.accent} {...dot(820)} />
-      <circle cx="18" cy="60" r="6" fill={theme.canvas} stroke={theme.stationRing} strokeWidth="2.5" {...dot(0)} />
-    </svg>
-  )
-}
 
 /**
  * How much of GitHub's hourly budget is left, so a click never lands on a rate limit unannounced:
