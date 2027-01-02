@@ -256,8 +256,9 @@ before its 8 hours are up while gitube is open. The helper stores no tokens and
 logs none. Everything else goes from the browser straight to GitHub. Private
 repos need the app installed on them, which the token panel links to; a pasted
 token with the `repo` scope works too. Signing out forgets the token in this
-browser. The button appears only in a build with `VITE_GITHUB_CLIENT_ID` set
-([DEPLOY.md](DEPLOY.md), "Sign in with GitHub").
+browser. While signed in, the start screen also suggests the public repos
+pinned to your GitHub profile. The button appears only in a build with
+`VITE_GITHUB_CLIENT_ID` set ([DEPLOY.md](DEPLOY.md), "Sign in with GitHub").
 
 ## How the data is fetched
 
