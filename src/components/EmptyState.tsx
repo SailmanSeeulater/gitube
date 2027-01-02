@@ -3,6 +3,7 @@ import { SIGN_IN_AVAILABLE, startSignIn, useSignIn } from '../auth/signIn'
 import { recentRepos, sharedRepoStore, type RecentRepo } from '../api/repoCache'
 import { useAppStore } from '../store/useAppStore'
 import { useTheme } from '../theme/useTheme'
+import { usePinnedRepos } from '../hooks/usePinnedRepos'
 import { useRateBudget } from '../hooks/useRateBudget'
 import { SAMPLES, type Sample } from '../samples/samples'
 import { formatClock, relativeTime } from './graphUtils'
@@ -105,7 +106,16 @@ function BudgetLine({
 }
 
 /** The start screen's address field: the one thing to do here, and what to paste into it. */
-function AddressForm({ value, onChange, onSubmit, inputRef }: Pick<EmptyStateProps, 'value' | 'onChange' | 'onSubmit' | 'inputRef'>) {
+function AddressForm({
+  value,
+  onChange,
+  onSubmit,
+  inputRef,
+  example,
+}: Pick<EmptyStateProps, 'value' | 'onChange' | 'onSubmit' | 'inputRef'> & {
+  /** the 'owner/repo' the empty field shows */
+  example: string
+}) {
   return (
     <form
       role="search"
@@ -128,7 +138,7 @@ function AddressForm({ value, onChange, onSubmit, inputRef }: Pick<EmptyStatePro
           enterKeyHint="go"
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          placeholder="github.com/you/your-repo"
+          placeholder={`github.com/${example}`}
           aria-describedby="gitube-address-hint"
           aria-keyshortcuts="/"
           autoComplete="off"
@@ -207,6 +217,11 @@ export default function EmptyState({ value, onChange, onSubmit, inputRef, onPick
   const budget = useRateBudget()
   const reset = formatClock(budget.resetAt)
   const spent = budget.remaining !== null && budget.remaining < PERSON_MIN_REQUESTS
+  const login = useSignIn((s) => s.login)
+  const pinned = usePinnedRepos()
+  // the empty field shows one of the visitor's own pins, a different one from visit to visit
+  const [turn] = useState(Math.random)
+  const example = pinned[Math.floor(turn * pinned.length)] ?? 'you/your-repo'
   // repos loaded in this browser before; loading one again within a day costs no requests
   const [recent, setRecent] = useState<RecentRepo[]>([])
   useEffect(() => {
@@ -214,12 +229,15 @@ export default function EmptyState({ value, onChange, onSubmit, inputRef, onPick
     if (!store) return
     let live = true
     void recentRepos(store, Date.now()).then((list) => {
-      if (live) setRecent(list.slice(0, MAX_RECENT))
+      if (live) setRecent(list)
     })
     return () => {
       live = false
     }
   }, [])
+  // a pinned repo has its chip already
+  const pins = new Set(pinned.map((name) => name.toLowerCase()))
+  const recentShown = recent.filter((r) => !pins.has(`${r.owner}/${r.repo}`.toLowerCase())).slice(0, MAX_RECENT)
 
   return (
     // The whole width scrolls. (It once let the pointer through beside the column, so the wheel did
@@ -238,12 +256,30 @@ export default function EmptyState({ value, onChange, onSubmit, inputRef, onPick
           </p>
         </div>
 
-        <AddressForm value={value} onChange={onChange} onSubmit={onSubmit} inputRef={inputRef} />
+        <AddressForm value={value} onChange={onChange} onSubmit={onSubmit} inputRef={inputRef} example={example} />
 
         <SignInCard />
 
         <div className="ui-rise flex w-full max-w-[600px] flex-col gap-3 [animation-delay:120ms]">
           <BudgetLine budget={budget} reset={reset} onAddToken={onAddToken} />
+          {pinned.length > 0 && (
+            <div className="flex flex-wrap items-center justify-center gap-2 sm:flex-nowrap sm:items-start sm:justify-start">
+              <span className={`${rowLabel} sm:leading-9`} title="the repos pinned to your GitHub profile">
+                Pinned
+              </span>
+              <div className="flex min-w-0 flex-wrap justify-center gap-2 sm:justify-start">
+                {pinned.map((name) => {
+                  const [owner, repo] = name.split('/')
+                  return (
+                    <button key={name} type="button" onClick={() => onPick(name)} title={name} className={chip}>
+                      {/* the visitor's own repos go by their short name */}
+                      <span className="truncate font-mono text-[12px]">{owner === login ? repo : name}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-center gap-2 sm:flex-nowrap sm:justify-start">
             <span className={rowLabel} title="snapshots served with gitube: they open instantly and use no GitHub requests">
               Repos
@@ -281,12 +317,12 @@ export default function EmptyState({ value, onChange, onSubmit, inputRef, onPick
               </button>
             ))}
           </div>
-          {recent.length > 0 && (
+          {recentShown.length > 0 && (
             <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
               <span className={rowLabel} title="opened in this browser before; within a day they load without a request">
                 Recent
               </span>
-              {recent.map((r) => (
+              {recentShown.map((r) => (
                 <button key={`${r.owner}/${r.repo}`} type="button" onClick={() => onPick(`${r.owner}/${r.repo}`)} className={chip}>
                   <span className="truncate font-mono text-[12px]">
                     {r.owner}/{r.repo}

@@ -8,7 +8,7 @@
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import PersonApp from '../src/PersonApp'
 import PersonInspector from '../src/profile/PersonInspector'
 import PersonLegend, { dataLimits } from '../src/profile/PersonLegend'
@@ -97,18 +97,26 @@ function status(g: Loaded, hasToken: boolean): string {
   return renderToStaticMarkup(h(PersonStatus, { profile: g.profile, timeline: g.timeline, cachedAt: null, hasToken, onRefresh: noop, onAddToken: noop }))
 }
 
-/** PersonApp on the server, with profile already in the query cache under the key its tier gives it. */
-function personApp(profile: ProfileData, token: string, theme: Theme): string {
+/**
+ * PersonApp on the server, with profile already in the query cache under the key its tier gives it.
+ * It reads the clock itself, so the clock stands at now: the recordings' lives end in 2026.
+ */
+function personApp(profile: ProfileData, token: string, theme: Theme, now: number): string {
   setApp({ token, themeId: theme.id })
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } })
   client.setQueryData(profileQueryKey(profile.login, token), { profile, cachedAt: null })
-  return renderToStaticMarkup(
-    h(
-      QueryClientProvider,
-      { client },
-      h(PersonApp, { login: profile.login, request: 0, view: null, focusInput: false, onRepo: noop, onUser: noop }),
-    ),
-  )
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now)
+  try {
+    return renderToStaticMarkup(
+      h(
+        QueryClientProvider,
+        { client },
+        h(PersonApp, { login: profile.login, request: 0, view: null, focusInput: false, onRepo: noop, onUser: noop }),
+      ),
+    )
+  } finally {
+    clock.mockRestore()
+  }
 }
 
 /** What each line shows of its lane: its stars, dry when archived, a branch stub for a fork, dotted without counted commits, its active runs. */
@@ -193,7 +201,7 @@ describe('kepano, with a token (GraphQL)', () => {
 
   it('renders in PersonApp, in a dark and a light theme', () => {
     for (const theme of [dark, light]) {
-      const html = personApp(kepano, FAKE_TOKEN, theme)
+      const html = personApp(kepano, FAKE_TOKEN, theme, KEPANO_NOW)
       expect(html).toContain(`aria-label="life lines of kepano: ${kepano.repos.length} repos, 2013 to 2026"`)
       expect(textOf(html)).toContain('what GitHub\'s data leaves out')
       expect(textOf(html)).toMatch(/\d+ contributions/)
@@ -241,7 +249,7 @@ describe('gaearon, without a token (REST)', () => {
 
   it('renders in PersonApp, in a dark and a light theme', () => {
     for (const theme of [dark, light]) {
-      const html = personApp(gaearon, '', theme)
+      const html = personApp(gaearon, '', theme, GAEARON_NOW)
       expect(html).toContain('aria-label="life lines of gaearon: 301 repos')
       expect(textOf(html)).toContain('add a token for commits')
     }
@@ -315,7 +323,7 @@ describe('a user with no repos', () => {
     expect(textOf(panel(load(empty, NOW, dark)))).toContain('no public repos')
     expect(textOf(panel(load(emptyToken, NOW, dark)))).toContain('no repos')
     expect(textOf(status(load(empty, NOW, dark), false))).toContain('0 repos')
-    expect(personApp(empty, '', light)).toContain('aria-label="life lines of newcomer: 0 repos, 2019 to 2026"')
+    expect(personApp(empty, '', light, NOW)).toContain('aria-label="life lines of newcomer: 0 repos, 2019 to 2026"')
   })
 })
 
@@ -345,6 +353,6 @@ describe('an account a day old', () => {
     expect(textOf(inspector(g))).toContain('born 2026-10-25')
     setPerson({ hover: { kind: 'day', day: dayNumber('2026-10-25'), milestone: null } })
     expect(textOf(inspector(g))).toContain(dayKey(g.timeline.todayDay))
-    expect(personApp(young, '', dark)).toContain('aria-label="life lines of newcomer: 1 repo, 2026"')
+    expect(personApp(young, '', dark, NOW)).toContain('aria-label="life lines of newcomer: 1 repo, 2026"')
   })
 })
