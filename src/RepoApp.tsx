@@ -26,6 +26,7 @@ import Panel from './components/Panel'
 import StatusStrip from './components/StatusStrip'
 import ErrorCard from './components/ErrorCard'
 import EmptyState from './components/EmptyState'
+import LoadingMap from './components/LoadingMap'
 import { SAMPLES, sampleFile, type Sample } from './samples/samples'
 import NodeInspector, { type InspectorPulls } from './components/NodeInspector'
 import { staleBranchNames } from './components/graphUtils'
@@ -678,14 +679,7 @@ export default function RepoApp({ onUser, initial }: RepoAppProps) {
           onAddToken={openToken}
         />
       )}
-      {showLoading && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <p role="status" className="flex items-center gap-2.5 text-[13px] text-ui-muted">
-            <span aria-hidden className="h-4 w-4 animate-spin rounded-full border-2 border-ui-border border-t-ui-accent" />
-            loading {shownOwner}/{shownRepo}…
-          </p>
-        </div>
-      )}
+      {showLoading && <LoadingMap name={`${shownOwner}/${shownRepo}`} theme={theme} />}
 
       <TopBar
         value={input}

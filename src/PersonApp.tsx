@@ -6,6 +6,7 @@ import { writeUserShare, type PersonView } from './share/shareUrl'
 import { useAppStore } from './store/useAppStore'
 import { useTheme } from './theme/useTheme'
 import TopBar from './components/TopBar'
+import LoadingMap from './components/LoadingMap'
 import ErrorCard from './components/ErrorCard'
 import { SAMPLES, type Sample } from './samples/samples'
 import { reloadPage } from './components/LazyPart'
@@ -347,14 +348,7 @@ export default function PersonApp({ login, request, view: linkedView, focusInput
         {profile && timeline && <EmptyLife profile={profile} lanes={timeline.lanes} hasToken={hasToken} onAddToken={openToken} />}
       </div>
 
-      {!profile && isFetching && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <p role="status" className="flex items-center gap-2.5 text-[13px] text-ui-muted">
-            <span aria-hidden className="h-4 w-4 animate-spin rounded-full border-2 border-ui-border border-t-ui-accent" />
-            loading {login}…
-          </p>
-        </div>
-      )}
+      {!profile && isFetching && <LoadingMap name={login} theme={theme} />}
 
       <TopBar
         value={input}
