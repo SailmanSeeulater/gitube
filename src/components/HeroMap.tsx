@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { blendHex } from '../theme/colour'
 import type { Theme } from '../theme/themes'
 import {
   BRANCHES,
@@ -169,6 +170,7 @@ export default function HeroMap({ theme }: { theme: Theme }) {
           return
         }
         const { x, y, angle } = along(route, train.at)
+        el.style.fill = `var(--train-${train.line})`
         el.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${angle.toFixed(1)})`)
         el.setAttribute('opacity', Math.min(1, train.at / FADE, (length - train.at) / FADE).toFixed(2))
         spots.forEach(([sx, sy], i) => {
@@ -307,6 +309,8 @@ export default function HeroMap({ theme }: { theme: Theme }) {
 
   const [a, b, c] = theme.branchColors
   const colour: Record<LineId, string> = { main: theme.accent, feature: a, fix: b, release: c }
+  // a train is a light on its line: the line's own colour, brought toward the ink of the stations
+  const trainColours = Object.fromEntries(LINES.map((line) => [`--train-${line}`, blendHex(theme.stationRing, colour[line], 0.6)]))
   const drawDelay: Record<LineId, number> = { main: 0, feature: 260, fix: 420, release: 580 }
   const stationDelay = [0, 500, 620, 700, 780, 820, 900, 1000]
   const shade = (line: LineId) => (active === null || active === line ? 1 : 0.3)
@@ -327,6 +331,7 @@ export default function HeroMap({ theme }: { theme: Theme }) {
           viewBox={`0 0 ${MAP_W} ${MAP_H}`}
           aria-hidden
           focusable="false"
+          style={trainColours}
           className="block h-auto w-full select-none overflow-visible [touch-action:pan-y]"
         >
           <g fill="none" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round">
@@ -349,13 +354,10 @@ export default function HeroMap({ theme }: { theme: Theme }) {
               key={i}
               ref={(el) => void (trainEls.current[i] = el)}
               x="-8"
-              y="-4"
+              y="-3.5"
               width="16"
-              height="8"
-              rx="4"
-              fill={theme.stationRing}
-              stroke={theme.canvas}
-              strokeWidth="1.5"
+              height="7"
+              rx="3.5"
               opacity="0"
             />
           ))}
